@@ -1,15 +1,33 @@
 from fastapi import FastAPI
+from sqlalchemy import text
+from app.database import engine
 
-app = FastAPI(
-    title="Eventora API",
-    description="Eventora is an event management platform that allows users to create, manage, and attend events seamlessly. This API provides endpoints for managing events, users, and registrations.",   
-    version="1.0.0"
-)
+app = FastAPI()
 
 @app.get("/")
-def root():
-    return {"message": "Welcome to the Eventora API!","status": "API is running successfully."}
+def test_database():
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
 
-@app.get("/health")
-def health_check():
-    return {"status": "healthy"}
+        return {"message":"Psotgresql connected successfully!"}
+    except Exception as e:
+        return {"error":str(e)}
+
+@app.get("/tables")
+def get_tables():
+    try:
+        with engine.connect() as connection:
+            result = connection.execute(text("""
+                SELECT tablename
+                FROM pg_catalog.pg_tables
+                WHERE schemaname = 'public'
+                ORDER BY tablename;
+             """))
+
+            tables = [row[0] for row in result]
+        return{
+            "tables":tables
+        }
+    except Exception as e:
+        return {"error": str(e)}
