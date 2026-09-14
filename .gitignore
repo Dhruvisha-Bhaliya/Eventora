@@ -24,6 +24,7 @@ htmlcov/
 # VS Code
 .vscode/
 *.code-workspace
+.vs/
 
 # React / Node
 node_modules/
