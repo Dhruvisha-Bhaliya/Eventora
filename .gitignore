@@ -10,9 +10,9 @@ env/
 ENV/
 
 # Environment / Secrets
-.env
-.env.*
-!.env.example
+# .env
+# .env.*
+# !.env.example
 
 # FastAPI / Python tools
 .pytest_cache/
