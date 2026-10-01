@@ -20,12 +20,39 @@ def register_user(
 ):
     """
     Register a new user.
+    Role must match the email domain.
     """
+
+    # Convert email to lowercase
+    email = str(user_data.email).lower()
+
+    # Check email domain and selected role
+    if email.endswith("@eventora.com"):
+
+        if user_data.role.value != "ORGANIZER":
+            return None, (
+                "Warning: @eventora.com email addresses "
+                "can only register as Organizer."
+            )
+
+    elif email.endswith("@gmail.com"):
+
+        if user_data.role.value != "ATTENDEE":
+            return None, (
+                "Warning: @gmail.com email addresses "
+                "can only register as Attendee."
+            )
+
+    else:
+        return None, (
+            "Please use an @eventora.com email for Organizer "
+            "or a @gmail.com email for Attendee."
+        )
 
     # Check whether email already exists
     existing_user = (
         db.query(User)
-        .filter(User.email == user_data.email)
+        .filter(User.email == email)
         .first()
     )
 
@@ -49,17 +76,17 @@ def register_user(
         user_data.password
     )
 
-    # Create user object
+    # Create user
     new_user = User(
         full_name=user_data.full_name,
-        email=user_data.email,
+        email=email,
         password_hash=hashed_password,
         phone=user_data.phone,
         role=user_data.role.value,
         is_active=True
     )
 
-    # Save user to database
+    # Save user
     db.add(new_user)
 
     db.commit()
@@ -77,10 +104,13 @@ def login_user(
     Login an existing user.
     """
 
+    # Convert email to lowercase
+    email = str(user_data.email).lower()
+
     # Find user by email
     user = (
         db.query(User)
-        .filter(User.email == user_data.email)
+        .filter(User.email == email)
         .first()
     )
 

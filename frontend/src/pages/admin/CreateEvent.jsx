@@ -1,0 +1,668 @@
+import React, { useState, useEffect } from 'react';
+import { getCategories, createEvent } from '../../services/api';
+import '../../styles/admin/CreateEvent.css';
+
+const CreateEvent = ({ onEventCreated }) => {
+  const [categories, setCategories] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [bannerPreview, setBannerPreview] = useState(null);
+  const [bannerFile, setBannerFile] = useState(null);
+
+  // Form State strictly mapping to EventCreate schema
+  const [formData, setFormData] = useState({
+    category_id: '',
+    title: '',
+    description: '',
+    event_type: 'Conferencing',
+    banner_url: '',
+    start_datetime: '',
+    end_datetime: '',
+    registration_deadline: '',
+    venue_name: '',
+    address: '',
+    latitude: '',
+    longitude: '',
+    capacity: 100,
+    price: '0.00',
+    currency: 'INR',
+    is_paid: false,
+    status: 'DRAFT',
+    food_menu: [],
+  });
+
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const data = await getCategories();
+        setCategories(data);
+      } catch (err) {
+        console.error("Failed to fetch categories:", err);
+      }
+    };
+
+    fetchCategories();
+  }, []);
+
+  const handleChange = (e) => {
+    const { name, value, type, checked } = e.target;
+
+    if (name === 'is_paid') {
+      const isPaid = value === 'true';
+      setFormData((prev) => ({
+        ...prev,
+        is_paid: isPaid,
+        price: isPaid ? (prev.price === '0.00' ? '100.00' : prev.price) : '0.00',
+      }));
+      return;
+    }
+
+    setFormData((prev) => ({
+      ...prev,
+      [name]: type === 'checkbox' ? checked : value,
+    }));
+  };
+
+  const handleBannerFileChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setBannerFile(file);
+      setBannerPreview(URL.createObjectURL(file));
+    }
+  };
+
+  // Food Menu Handlers
+  const handleAddFoodItem = () => {
+    setFormData((prev) => ({
+      ...prev,
+      food_menu: [
+        ...prev.food_menu,
+        {
+          item_name: '',
+          food_category: 'Main Course',
+          description: '',
+          is_vegetarian: false,
+          price: '0.00',
+        },
+      ],
+    }));
+  };
+
+  const handleFoodItemChange = (index, field, value) => {
+    setFormData((prev) => {
+      const updatedMenu = [...prev.food_menu];
+      updatedMenu[index] = {
+        ...updatedMenu[index],
+        [field]: value,
+      };
+      return { ...prev, food_menu: updatedMenu };
+    });
+  };
+
+  const handleRemoveFoodItem = (index) => {
+    setFormData((prev) => ({
+      ...prev,
+      food_menu: prev.food_menu.filter((_, i) => i !== index),
+    }));
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setErrorMessage('');
+
+    if (!formData.category_id) {
+      setErrorMessage("Please select an event category.");
+      setLoading(false);
+      return;
+    }
+
+    if (new Date(formData.end_datetime) <= new Date(formData.start_datetime)) {
+      setErrorMessage("End datetime must be after start datetime.");
+      setLoading(false);
+      return;
+    }
+
+    if (new Date(formData.registration_deadline) > new Date(formData.start_datetime)) {
+      setErrorMessage("Registration deadline cannot be after start datetime.");
+      setLoading(false);
+      return;
+    }
+
+    // Structure JSON payload to fit Pydantic expectations
+    const payload = {
+      category_id: parseInt(formData.category_id, 10),
+      title: formData.title,
+      description: formData.description,
+      event_type: formData.event_type,
+      banner_url: formData.banner_url || null,
+      start_datetime: new Date(formData.start_datetime).toISOString(),
+      end_datetime: new Date(formData.end_datetime).toISOString(),
+      registration_deadline: new Date(formData.registration_deadline).toISOString(),
+      venue_name: formData.venue_name || null,
+      address: formData.address || null,
+      latitude: formData.latitude ? parseFloat(formData.latitude) : null,
+      longitude: formData.longitude ? parseFloat(formData.longitude) : null,
+      capacity: parseInt(formData.capacity, 10),
+      price: parseFloat(formData.price || 0).toFixed(2),
+      currency: formData.currency,
+      is_paid: formData.is_paid,
+      status: formData.status,
+      food_menu: formData.food_menu.map((item) => ({
+        item_name: item.item_name,
+        food_category: item.food_category,
+        description: item.description || null,
+        is_vegetarian: Boolean(item.is_vegetarian),
+        price: parseFloat(item.price || 0).toFixed(2),
+      })),
+    };
+
+    try {
+      const result = await createEvent(payload, bannerFile);
+      alert('Event created successfully!');
+
+      if (onEventCreated) {
+        onEventCreated(result);
+      } else {
+        window.location.href = '/admin/events';
+      }
+    } catch (err) {
+      console.error("Submission failed:", err);
+      setErrorMessage(err.message || 'An error occurred while creating the event.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const selectedCategoryObj = categories.find(
+    (c) => (c.category_id || c.id) === parseInt(formData.category_id, 10)
+  );
+  const selectedCategoryName = selectedCategoryObj
+    ? selectedCategoryObj.category_name || selectedCategoryObj.name
+    : 'Selected Category';
+
+  return (
+    <div className="create-event-container">
+      <div>
+        <h1 className="create-event-header-title">Add New Event</h1>
+        <p className="create-event-header-subtitle">Fill in the details below to save a new event to the database.</p>
+      </div>
+
+      {errorMessage && <div className="alert-error">{errorMessage}</div>}
+
+      <form onSubmit={handleSubmit}>
+        <div className="create-event-grid">
+
+          {/* LEFT FORM SECTION */}
+          <div className="form-sections-container">
+
+            {/* Basic Info & Dates */}
+            <div className="form-card-row">
+              <div className="form-card">
+                <h3 className="form-section-title">ℹ️ Basic Information</h3>
+
+                <div className="form-group">
+                  <label className="form-label">Event Name <span className="required">*</span></label>
+                  <input
+                    type="text"
+                    name="title"
+                    className="form-input"
+                    placeholder="Enter event name"
+                    value={formData.title}
+                    onChange={handleChange}
+                    minLength={2}
+                    maxLength={200}
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Event Category <span className="required">*</span></label>
+                  <select
+                    name="category_id"
+                    className="form-select"
+                    value={formData.category_id}
+                    onChange={handleChange}
+                    required
+                  >
+                    <option value="">Select category</option>
+                    {categories.map((cat) => {
+                      const catId = cat.category_id || cat.id;
+                      const catName = cat.category_name || cat.name;
+                      return (
+                        <option key={catId} value={catId}>
+                          {catName}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Event Type <span className="required">*</span></label>
+                  <input
+                    type="text"
+                    name="event_type"
+                    className="form-input"
+                    placeholder="e.g., Conferencing, Workshop"
+                    value={formData.event_type}
+                    onChange={handleChange}
+                    maxLength={50}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="form-card">
+                <h3 className="form-section-title">📅 Date & Time</h3>
+
+                <div className="form-group">
+                  <label className="form-label">Start Date & Time <span className="required">*</span></label>
+                  <input
+                    type="datetime-local"
+                    name="start_datetime"
+                    className="form-input"
+                    value={formData.start_datetime}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">End Date & Time <span className="required">*</span></label>
+                  <input
+                    type="datetime-local"
+                    name="end_datetime"
+                    className="form-input"
+                    value={formData.end_datetime}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Registration Deadline <span className="required">*</span></label>
+                  <input
+                    type="datetime-local"
+                    name="registration_deadline"
+                    className="form-input"
+                    value={formData.registration_deadline}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Venue & Event Details */}
+            <div className="form-card-row">
+              <div className="form-card">
+                <h3 className="form-section-title">📍 Venue & Location</h3>
+
+                <div className="form-group">
+                  <label className="form-label">Venue Name</label>
+                  <input
+                    type="text"
+                    name="venue_name"
+                    className="form-input"
+                    placeholder="Enter venue name"
+                    value={formData.venue_name}
+                    onChange={handleChange}
+                    maxLength={150}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Address</label>
+                  <input
+                    type="text"
+                    name="address"
+                    className="form-input"
+                    placeholder="Enter full address"
+                    value={formData.address}
+                    onChange={handleChange}
+                  />
+                </div>
+
+                <div className="form-group-row">
+                  <div className="form-group">
+                    <label className="form-label">Latitude</label>
+                    <input
+                      type="number"
+                      step="any"
+                      name="latitude"
+                      className="form-input"
+                      placeholder="Latitude"
+                      value={formData.latitude}
+                      onChange={handleChange}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Longitude</label>
+                    <input
+                      type="number"
+                      step="any"
+                      name="longitude"
+                      className="form-input"
+                      placeholder="Longitude"
+                      value={formData.longitude}
+                      onChange={handleChange}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="form-card">
+                <h3 className="form-section-title">📋 Event Details</h3>
+
+                <div className="form-group-row">
+                  <div className="form-group">
+                    <label className="form-label">Capacity <span className="required">*</span></label>
+                    <input
+                      type="number"
+                      name="capacity"
+                      className="form-input"
+                      min="1"
+                      value={formData.capacity}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">Is Paid? <span className="required">*</span></label>
+                    <select
+                      name="is_paid"
+                      className="form-select"
+                      value={formData.is_paid ? "true" : "false"}
+                      onChange={handleChange}
+                    >
+                      <option value="false">Free</option>
+                      <option value="true">Paid</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="form-group-row">
+                  <div className="form-group">
+                    <label className="form-label">Price</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      name="price"
+                      className="form-input"
+                      disabled={!formData.is_paid}
+                      value={formData.price}
+                      onChange={handleChange}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">Currency</label>
+                    <input
+                      type="text"
+                      name="currency"
+                      className="form-input"
+                      maxLength={3}
+                      value={formData.currency}
+                      onChange={handleChange}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Status <span className="required">*</span></label>
+                  <select
+                    name="status"
+                    className="form-select"
+                    value={formData.status}
+                    onChange={handleChange}
+                  >
+                    <option value="DRAFT">DRAFT</option>
+                    <option value="PUBLISHED">PUBLISHED</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* Description & Image Upload */}
+            <div className="form-card-row">
+              <div className="form-card">
+                <h3 className="form-section-title">📝 Description</h3>
+                <div className="form-group">
+                  <textarea
+                    name="description"
+                    className="form-textarea"
+                    placeholder="Enter event description..."
+                    value={formData.description}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="form-card">
+                <h3 className="form-section-title">🖼️ Event Banner Image</h3>
+                <label className="image-upload-box">
+                  <div className="image-upload-icon">☁️</div>
+                  <div className="image-upload-text">
+                    <strong>Click to upload</strong> or drag and drop<br />
+                    <span>JPG, PNG, WEBP</span>
+                  </div>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleBannerFileChange}
+                    style={{ display: 'none' }}
+                  />
+                </label>
+              </div>
+            </div>
+
+            {/* FOOD MENU SECTION */}
+            <div className="form-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                <h3 className="form-section-title" style={{ margin: 0 }}>🍽️ Food Menu</h3>
+                <button
+                  type="button"
+                  onClick={handleAddFoodItem}
+                  style={{
+                    padding: '6px 12px',
+                    backgroundColor: '#10b981',
+                    color: '#fff',
+                    border: 'none',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  + Add Food Item
+                </button>
+              </div>
+
+              {formData.food_menu.length === 0 ? (
+                <p style={{ color: '#6b7280', fontSize: '0.9rem' }}>No food items added yet.</p>
+              ) : (
+                formData.food_menu.map((item, index) => (
+                  <div
+                    key={index}
+                    style={{
+                      border: '1px solid #e5e7eb',
+                      borderRadius: '8px',
+                      padding: '12px',
+                      marginBottom: '12px',
+                      backgroundColor: '#f9fafb',
+                    }}
+                  >
+                    <div className="form-group-row">
+                      <div className="form-group">
+                        <label className="form-label">Item Name <span className="required">*</span></label>
+                        <input
+                          type="text"
+                          className="form-input"
+                          maxLength={150}
+                          placeholder="e.g., Paneer Butter Masala"
+                          value={item.item_name}
+                          onChange={(e) => handleFoodItemChange(index, 'item_name', e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Category <span className="required">*</span></label>
+                        <input
+                          type="text"
+                          className="form-input"
+                          maxLength={50}
+                          placeholder="e.g., Main Course, Starter"
+                          value={item.food_category}
+                          onChange={(e) => handleFoodItemChange(index, 'food_category', e.target.value)}
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div className="form-group-row">
+                      <div className="form-group">
+                        <label className="form-label">Price ({formData.currency})</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          className="form-input"
+                          value={item.price}
+                          onChange={(e) => handleFoodItemChange(index, 'price', e.target.value)}
+                        />
+                      </div>
+                      <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '20px' }}>
+                        <input
+                          type="checkbox"
+                          id={`veg-${index}`}
+                          checked={item.is_vegetarian}
+                          onChange={(e) => handleFoodItemChange(index, 'is_vegetarian', e.target.checked)}
+                        />
+                        <label htmlFor={`veg-${index}`} className="form-label" style={{ margin: 0, cursor: 'pointer' }}>
+                          Vegetarian 🟢
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Description</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="Short description of the item"
+                        value={item.description || ''}
+                        onChange={(e) => handleFoodItemChange(index, 'description', e.target.value)}
+                      />
+                    </div>
+
+                    <div style={{ textAlign: 'right' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveFoodItem(index)}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: '#ef4444',
+                          cursor: 'pointer',
+                          fontSize: '0.85rem',
+                        }}
+                      >
+                        🗑️ Remove Item
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Action Buttons */}
+            <div className="form-actions-bar">
+              <button type="button" className="btn-cancel" onClick={() => window.history.back()}>
+                Cancel
+              </button>
+              <button type="submit" className="btn-submit" disabled={loading}>
+                {loading ? 'Saving Event...' : '💾 Save Event'}
+              </button>
+            </div>
+
+          </div>
+
+          {/* RIGHT LIVE PREVIEW */}
+          <div className="preview-container">
+            <div className="preview-card">
+              {bannerPreview ? (
+                <img src={bannerPreview} alt="Event Preview Banner" className="preview-banner" />
+              ) : (
+                <div className="preview-banner">Banner Image Preview</div>
+              )}
+
+              <div className="preview-content">
+                <div className="preview-header">📋 Event Live Preview</div>
+
+                <div className="preview-item">
+                  <div className="preview-item-label">Event Name</div>
+                  <div className="preview-item-value">{formData.title || 'Untitled Event'}</div>
+                </div>
+
+                <div className="preview-item">
+                  <div className="preview-item-label">Category</div>
+                  <div className="preview-item-value">{selectedCategoryName}</div>
+                </div>
+
+                <div className="preview-item">
+                  <div className="preview-item-label">Date & Time</div>
+                  <div className="preview-item-value">
+                    {formData.start_datetime ? new Date(formData.start_datetime).toLocaleString() : 'Not Set'}
+                  </div>
+                </div>
+
+                <div className="preview-item">
+                  <div className="preview-item-label">Venue</div>
+                  <div className="preview-item-value">{formData.venue_name || 'Location Not Set'}</div>
+                </div>
+
+                <div className="preview-item">
+                  <div className="preview-item-label">Capacity</div>
+                  <div className="preview-item-value">{formData.capacity} Seats</div>
+                </div>
+
+                <div className="preview-item">
+                  <div className="preview-item-label">Price</div>
+                  <div className="preview-item-value">
+                    {formData.is_paid ? `${formData.currency} ${formData.price}` : 'Free'}
+                  </div>
+                </div>
+
+                {/* FOOD MENU LIVE PREVIEW */}
+                <div className="preview-item" style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
+                  <div className="preview-item-label">Food Menu ({formData.food_menu.length})</div>
+                  {formData.food_menu.length > 0 ? (
+                    <ul style={{ paddingLeft: '1.2rem', margin: '4px 0 0 0', fontSize: '0.85rem' }}>
+                      {formData.food_menu.map((food, idx) => (
+                        <li key={idx}>
+                          {food.item_name || 'Item'} ({food.food_category}) - {food.is_vegetarian ? '🟢 Veg' : '🔴 Non-Veg'}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="preview-item-value" style={{ color: '#9ca3af' }}>No food items added</div>
+                  )}
+                </div>
+
+                <div className="preview-item">
+                  <div className="preview-item-label">Status</div>
+                  <span className="preview-status-tag">{formData.status}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </form>
+    </div>
+  );
+};
+
+export default CreateEvent;

@@ -26,6 +26,7 @@ htmlcov/
 *.code-workspace
 .vs/
 
+
 # React / Node
 node_modules/
 npm-debug.log*
@@ -47,3 +48,6 @@ desktop.ini
 # Temporary files
 *.tmp
 *.temp
+
+#images
+/uploads

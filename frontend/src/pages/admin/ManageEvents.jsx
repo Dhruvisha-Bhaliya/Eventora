@@ -1,0 +1,528 @@
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+import CreateEvent from './CreateEvent'; // Adjust path if necessary
+import EditEvent from './EditEvent';     // Adjust path to your EditEvent file
+import '../../styles/admin/ManageEvents.css';
+
+const API_BASE_URL = 'http://127.0.0.1:8000';
+const DEFAULT_BANNER = 'https://via.placeholder.com/1200x400?text=No+Event+Banner+Available';
+
+export const getAdminEvents = async () => {
+  let token =
+    localStorage.getItem('token') ||
+    sessionStorage.getItem('token') ||
+    localStorage.getItem('access_token') ||
+    sessionStorage.getItem('access_token');
+
+  if (!token) {
+    throw new Error('No token found in storage.');
+  }
+
+  token = token.replace(/^"(.*)"$/, '$1').trim();
+
+  const response = await axios.get(`${API_BASE_URL}/api/admin/events`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  });
+
+  return response.data;
+};
+
+const ManageEvents = ({ onEditClick }) => {
+  const [events, setEvents] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [selectedStatus, setSelectedStatus] = useState('All');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // In-page view state switcher: 'list', 'create', 'view', or 'edit'
+  const [currentView, setCurrentView] = useState('list');
+  const [selectedEvent, setSelectedEvent] = useState(null);
+  const [editingEventId, setEditingEventId] = useState(null);
+
+  const fetchEvents = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await getAdminEvents();
+      setEvents(data);
+    } catch (err) {
+      console.error('Failed to fetch events from backend database:', err);
+      setError(
+        err.response?.data?.detail || 'Failed to load events from the database.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchEvents();
+  }, []);
+
+  const handleDelete = async (eventId) => {
+    if (!window.confirm('Are you sure you want to delete this event?')) return;
+
+    try {
+      let token =
+        localStorage.getItem('token') ||
+        sessionStorage.getItem('token') ||
+        localStorage.getItem('access_token') ||
+        sessionStorage.getItem('access_token');
+
+      if (token) token = token.replace(/^"(.*)"$/, '$1').trim();
+
+      await axios.delete(`${API_BASE_URL}/api/admin/events/${eventId}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      setEvents((prevEvents) => prevEvents.filter((evt) => evt.event_id !== eventId));
+      if (currentView === 'view' || currentView === 'edit') {
+        setCurrentView('list');
+      }
+    } catch (err) {
+      alert(err.response?.data?.detail || 'Failed to delete event.');
+    }
+  };
+
+  const handleEventCreated = () => {
+    setCurrentView('list');
+    fetchEvents();
+  };
+
+  // Triggered when edit action is invoked
+  const handleStartEdit = (eventId) => {
+    if (onEditClick) {
+      // If parent component provided an external handler, use it
+      onEditClick(eventId);
+    } else {
+      // Internal state toggle to inline edit mode
+      setEditingEventId(eventId);
+      setCurrentView('edit');
+    }
+  };
+
+  const handleEventUpdated = () => {
+    setEditingEventId(null);
+    setCurrentView('list');
+    fetchEvents();
+  };
+
+  const categoryOptions = Array.from(
+    new Set(events.map((evt) => evt.category_name).filter(Boolean))
+  );
+
+  const filteredEvents = events.filter((evt) => {
+    const query = searchQuery.toLowerCase();
+    const matchesSearch =
+      (evt.title && evt.title.toLowerCase().includes(query)) ||
+      (evt.description && evt.description.toLowerCase().includes(query)) ||
+      (evt.venue_name && evt.venue_name.toLowerCase().includes(query));
+
+    const matchesCategory =
+      selectedCategory === 'All' || evt.category_name === selectedCategory;
+
+    const matchesStatus =
+      selectedStatus === 'All' || evt.status?.toUpperCase() === selectedStatus.toUpperCase();
+
+    return matchesSearch && matchesCategory && matchesStatus;
+  });
+
+  const getStatusBadge = (status) => {
+    const normalized = status?.toUpperCase();
+    switch (normalized) {
+      case 'PUBLISHED':
+        return (
+          <span className="status-pill status-published">
+            <span className="status-dot"></span> Published
+          </span>
+        );
+      case 'DRAFT':
+        return (
+          <span className="status-pill status-draft">
+            <span className="status-dot"></span> Draft
+          </span>
+        );
+      case 'CANCELLED':
+        return (
+          <span className="status-pill status-cancelled">
+            <span className="status-dot"></span> Cancelled
+          </span>
+        );
+      default:
+        return <span className="status-pill status-draft">{status}</span>;
+    }
+  };
+
+  const getCategoryBadgeClass = (categoryName) => {
+    switch (categoryName) {
+      case 'Wedding & Celebrations':
+        return 'badge-wedding';
+      case 'Technology':
+        return 'badge-technology';
+      case 'Business & Corporate':
+        return 'badge-business';
+      case 'Entertainment':
+        return 'badge-entertainment';
+      default:
+        return 'badge-default';
+    }
+  };
+
+  const formatDate = (isoString) => {
+    if (!isoString) return { date: 'N/A', time: '' };
+    const dateObj = new Date(isoString);
+    const date = dateObj.toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+    const time = dateObj.toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+    return { date, time };
+  };
+
+  const getBannerUrl = (event) => {
+    const banner = event?.banner_url || event?.image_url || event?.banner || event?.image;
+    if (!banner) return DEFAULT_BANNER;
+    if (banner.startsWith('http://') || banner.startsWith('https://')) return banner;
+    return `${API_BASE_URL}${banner.startsWith('/') ? '' : '/'}${banner}`;
+  };
+
+  // RENDER 1: Create Event View
+  if (currentView === 'create') {
+    return (
+      <div className="manage-events-container">
+        <div className="view-page-navigation">
+          <button className="btn-back" onClick={() => setCurrentView('list')}>
+            ← Back to Events List
+          </button>
+        </div>
+        <CreateEvent onEventCreated={handleEventCreated} />
+      </div>
+    );
+  }
+
+  // RENDER 2: Edit Event View
+  if (currentView === 'edit' && editingEventId) {
+    return (
+      <div className="manage-events-container">
+        <div className="view-page-navigation" style={{ marginBottom: '1.5rem' }}>
+          <button className="btn-back" onClick={() => setCurrentView('list')}>
+            ← Back to Events List
+          </button>
+        </div>
+        <EditEvent eventId={editingEventId} onEventUpdated={handleEventUpdated} />
+      </div>
+    );
+  }
+
+  // RENDER 3: Event Details View
+  if (currentView === 'view' && selectedEvent) {
+    const start = formatDate(selectedEvent.start_datetime);
+    const end = formatDate(selectedEvent.end_datetime);
+
+    return (
+      <div className="manage-events-container">
+        {/* Navigation Bar */}
+        <div className="view-page-navigation" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+          <button className="btn-back" onClick={() => setCurrentView('list')}>
+            ← Back to Events List
+          </button>
+          <div style={{ display: 'flex', gap: '0.75rem' }}>
+            <button
+              className="action-btn action-btn-edit"
+              style={{ padding: '0.5rem 1rem', borderRadius: '6px' }}
+              onClick={() => handleStartEdit(selectedEvent.event_id)}
+            >
+              ✏️ Edit
+            </button>
+            <button
+              className="action-btn action-btn-delete"
+              style={{ padding: '0.5rem 1rem', borderRadius: '6px' }}
+              onClick={() => handleDelete(selectedEvent.event_id)}
+            >
+              🗑️ Delete
+            </button>
+          </div>
+        </div>
+
+        {/* Detailed Container Card */}
+        <div className="manage-events-card details-view-card" style={{ padding: '0', overflow: 'hidden' }}>
+          <div className="event-banner-container" style={{ position: 'relative', height: '320px', width: '100%', backgroundColor: '#f3f4f6' }}>
+            <img
+              src={getBannerUrl(selectedEvent)}
+              alt={selectedEvent.title}
+              onError={(e) => {
+                e.target.src = DEFAULT_BANNER;
+              }}
+              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+            />
+            <div style={{ position: 'absolute', top: '1rem', right: '1rem' }}>
+              {getStatusBadge(selectedEvent.status)}
+            </div>
+          </div>
+
+          <div style={{ padding: '2rem' }}>
+            <div style={{ marginBottom: '1.5rem', borderBottom: '1px solid #e5e7eb', pb: '1.5rem' }}>
+              <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
+                <span className={`category-badge ${getCategoryBadgeClass(selectedEvent.category_name)}`}>
+                  ● {selectedEvent.category_name || 'General'}
+                </span>
+                {selectedEvent.event_type && (
+                  <span className="category-badge badge-default">
+                    🏷️ {selectedEvent.event_type}
+                  </span>
+                )}
+              </div>
+              <h1 className="manage-events-title" style={{ fontSize: '2rem', margin: '0.5rem 0' }}>
+                {selectedEvent.title}
+              </h1>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
+              <div style={{ background: '#f9fafb', padding: '1.25rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+                <h4 style={{ margin: '0 0 0.75rem 0', color: '#374151', fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  📅 Date & Time
+                </h4>
+                <div style={{ fontSize: '0.9rem', color: '#4b5563', lineHeight: '1.6' }}>
+                  <p style={{ margin: '0 0 0.5rem 0' }}>
+                    <strong>Start:</strong> {start.date} {start.time && `at ${start.time}`}
+                  </p>
+                  <p style={{ margin: 0 }}>
+                    <strong>End:</strong> {end.date} {end.time && `at ${end.time}`}
+                  </p>
+                </div>
+              </div>
+
+              <div style={{ background: '#f9fafb', padding: '1.25rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+                <h4 style={{ margin: '0 0 0.75rem 0', color: '#374151', fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  📍 Location & Venue
+                </h4>
+                <div style={{ fontSize: '0.9rem', color: '#4b5563', lineHeight: '1.6' }}>
+                  <p style={{ margin: '0 0 0.5rem 0' }}>
+                    <strong>Venue:</strong> {selectedEvent.venue_name || 'N/A'}
+                  </p>
+                  <p style={{ margin: 0 }}>
+                    <strong>Address:</strong> {selectedEvent.address || 'N/A'}
+                  </p>
+                </div>
+              </div>
+
+              <div style={{ background: '#f9fafb', padding: '1.25rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+                <h4 style={{ margin: '0 0 0.75rem 0', color: '#374151', fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  🎟️ Registration Details
+                </h4>
+                <div style={{ fontSize: '0.9rem', color: '#4b5563', lineHeight: '1.6' }}>
+                  <p style={{ margin: '0 0 0.5rem 0' }}>
+                    <strong>Capacity:</strong> {selectedEvent.capacity ? `${selectedEvent.capacity} seats` : 'N/A'}
+                  </p>
+                  <p style={{ margin: 0 }}>
+                    <strong>Ticket Price:</strong>{' '}
+                    {selectedEvent.is_paid
+                      ? `${selectedEvent.currency || 'INR'} ${selectedEvent.price}`
+                      : 'Free'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ background: '#ffffff', padding: '1.5rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+              <h3 style={{ marginTop: 0, marginBottom: '0.75rem', fontSize: '1.1rem', color: '#111827' }}>
+                Event Description
+              </h3>
+              <p style={{ color: '#4b5563', lineHeight: '1.7', margin: 0, whitespace: 'pre-line' }}>
+                {selectedEvent.description || 'No description provided for this event.'}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // RENDER 4: Main Events List View
+  return (
+    <div className="manage-events-container">
+      <div className="manage-events-header">
+        <div>
+          <h1 className="manage-events-title">Manage Events</h1>
+          <p className="manage-events-subtitle">Create and manage all your events</p>
+        </div>
+        <button className="btn-create-event" onClick={() => setCurrentView('create')}>
+          <span>+</span> Create New Event
+        </button>
+      </div>
+
+      <div className="manage-events-card">
+        <div className="filters-bar">
+          <div className="search-input-wrapper">
+            <span className="search-icon">🔍</span>
+            <input
+              type="text"
+              className="search-input"
+              placeholder="Search events..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+
+          <div className="dropdown-filters">
+            <div className="filter-group">
+              <select
+                className="filter-select"
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+              >
+                <option value="All">All Categories</option>
+                {categoryOptions.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="filter-group">
+              <select
+                className="filter-select"
+                value={selectedStatus}
+                onChange={(e) => setSelectedStatus(e.target.value)}
+              >
+                <option value="All">All Statuses</option>
+                <option value="PUBLISHED">Published</option>
+                <option value="DRAFT">Draft</option>
+                <option value="CANCELLED">Cancelled</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="manage-events-card">
+        <div className="table-container">
+          <table className="events-table">
+            <thead>
+              <tr>
+                <th className="sortable-th">Event ⇅</th>
+                <th className="sortable-th">Category ⇅</th>
+                <th className="sortable-th">Date ⇅</th>
+                <th className="sortable-th">Status ⇅</th>
+                <th style={{ textAlign: 'center' }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan="5" style={{ textAlign: 'center', padding: '2rem', color: '#6b7280' }}>
+                    Fetching database records...
+                  </td>
+                </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan="5" style={{ textAlign: 'center', padding: '2rem', color: '#dc2626' }}>
+                    {error}
+                  </td>
+                </tr>
+              ) : filteredEvents.length === 0 ? (
+                <tr>
+                  <td colSpan="5" style={{ textAlign: 'center', padding: '2rem', color: '#6b7280' }}>
+                    No events found.
+                  </td>
+                </tr>
+              ) : (
+                filteredEvents.map((evt) => {
+                  const { date, time } = formatDate(evt.start_datetime);
+                  return (
+                    <tr key={evt.event_id}>
+                      <td>
+                        <div className="event-info-cell">
+                          <img
+                            src={getBannerUrl(evt)}
+                            alt={evt.title}
+                            className="event-thumbnail"
+                            onError={(e) => {
+                              e.target.src = DEFAULT_BANNER;
+                            }}
+                          />
+                          <div className="event-details-text">
+                            <h4 className="event-title">{evt.title}</h4>
+                            <p className="event-description-snippet">{evt.description}</p>
+                          </div>
+                        </div>
+                      </td>
+
+                      <td>
+                        <span className={`category-badge ${getCategoryBadgeClass(evt.category_name)}`}>
+                          ● {evt.category_name || 'General'}
+                        </span>
+                      </td>
+
+                      <td>
+                        <div className="date-cell">
+                          <span className="date-text">📅 {date}</span>
+                          <span className="time-text">{time}</span>
+                        </div>
+                      </td>
+
+                      <td>{getStatusBadge(evt.status)}</td>
+
+                      <td>
+                        <div className="action-buttons" style={{ justifyContent: 'center' }}>
+                          <button
+                            className="action-btn action-btn-view"
+                            title="View Event"
+                            onClick={() => {
+                              setSelectedEvent(evt);
+                              setCurrentView('view');
+                            }}
+                          >
+                            👁️
+                          </button>
+                          <button
+                            className="action-btn action-btn-edit"
+                            title="Edit Event"
+                            onClick={() => handleStartEdit(evt.event_id)}
+                          >
+                            ✏️
+                          </button>
+                          <button
+                            className="action-btn action-btn-delete"
+                            title="Delete Event"
+                            onClick={() => handleDelete(evt.event_id)}
+                          >
+                            🗑️
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="table-footer">
+          <span className="footer-info-text">
+            Showing 1 - {filteredEvents.length} of {events.length} events
+          </span>
+          <div className="pagination-controls">
+            <button className="pagination-btn" disabled>&lt;</button>
+            <button className="pagination-btn active">1</button>
+            <button className="pagination-btn" disabled>&gt;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default ManageEvents;
