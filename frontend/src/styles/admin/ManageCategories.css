@@ -1,0 +1,103 @@
+/* ---------- Modal ---------- */
+.category-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(17, 24, 39, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1rem;
+}
+
+.category-modal {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 1.75rem;
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+}
+
+.category-modal-title {
+  margin: 0 0 1.25rem 0;
+  font-size: 1.25rem;
+  color: #111827;
+}
+
+.category-active-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 1rem;
+}
+
+.category-active-label {
+  margin: 0;
+  cursor: pointer;
+}
+
+/* ---------- Table helpers ---------- */
+.center-cell {
+  text-align: center;
+}
+
+.table-message {
+  text-align: center;
+  padding: 2rem;
+  color: #6b7280;
+}
+
+.table-message-error {
+  color: #dc2626;
+}
+
+.cat-icon-btn-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cat-search-icon {
+  display: flex;
+  align-items: center;
+}
+
+.cat-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cat-toggle-on {
+  color: #059669;
+}
+
+.cat-toggle-off {
+  color: #9ca3af;
+}
+
+/* ---------- Pagination ---------- */
+.cat-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cat-rows-select {
+  padding: 6px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #374151;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.pagination-controls .pagination-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}

@@ -1,0 +1,15 @@
+/* Centering for icon buttons using the shared action-btn style */
+.ev-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Status toggle colors */
+.ev-toggle-on  { color: #059669; }
+.ev-toggle-off { color: #9ca3af; }
+
+.ev-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

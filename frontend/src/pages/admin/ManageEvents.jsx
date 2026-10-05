@@ -1,8 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import {
+  Search, Plus, ArrowLeft, Pencil, Trash2, Eye, Tag,
+  ToggleLeft, ToggleRight,
+} from 'lucide-react';
+import '../../styles/admin/EventIcons.css';
 import CreateEvent from './CreateEvent'; // Adjust path if necessary
 import EditEvent from './EditEvent';     // Adjust path to your EditEvent file
 import '../../styles/admin/ManageEvents.css';
+import { updateEventStatus } from './../../services/api';
 
 const API_BASE_URL = 'http://127.0.0.1:8000';
 const DEFAULT_BANNER = 'https://via.placeholder.com/1200x400?text=No+Event+Banner+Available';
@@ -112,6 +118,22 @@ const ManageEvents = ({ onEditClick }) => {
     fetchEvents();
   };
 
+  const handleToggleStatus = async (evt) => {
+    const current = evt.status?.toUpperCase();
+    if (current === 'CANCELLED') return;
+
+    const nextStatus = current === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
+
+    try {
+      await updateEventStatus(evt.event_id, nextStatus); setEvents((prev) =>
+        prev.map((e) =>
+          e.event_id === evt.event_id ? { ...e, status: nextStatus } : e
+        )
+      );
+    } catch (err) {
+      alert(err.message || 'Failed to change event status.');
+    }
+  };
   const categoryOptions = Array.from(
     new Set(events.map((evt) => evt.category_name).filter(Boolean))
   );
@@ -201,8 +223,8 @@ const ManageEvents = ({ onEditClick }) => {
     return (
       <div className="manage-events-container">
         <div className="view-page-navigation">
-          <button className="btn-back" onClick={() => setCurrentView('list')}>
-            ← Back to Events List
+          <button className="btn-back ev-inline" onClick={() => setCurrentView('list')}>
+            <ArrowLeft size={16} /> Back to Events List
           </button>
         </div>
         <CreateEvent onEventCreated={handleEventCreated} />
@@ -277,8 +299,8 @@ const ManageEvents = ({ onEditClick }) => {
                   ● {selectedEvent.category_name || 'General'}
                 </span>
                 {selectedEvent.event_type && (
-                  <span className="category-badge badge-default">
-                    🏷️ {selectedEvent.event_type}
+                  <span className="category-badge badge-default ev-inline">
+                    <Tag size={13} /> {selectedEvent.event_type}
                   </span>
                 )}
               </div>
@@ -356,8 +378,8 @@ const ManageEvents = ({ onEditClick }) => {
           <h1 className="manage-events-title">Manage Events</h1>
           <p className="manage-events-subtitle">Create and manage all your events</p>
         </div>
-        <button className="btn-create-event" onClick={() => setCurrentView('create')}>
-          <span>+</span> Create New Event
+        <button className="btn-create-event ev-inline" onClick={() => setCurrentView('create')}>
+          <Plus size={18} /> <span>Create New Event</span>
         </button>
       </div>
 
@@ -477,28 +499,48 @@ const ManageEvents = ({ onEditClick }) => {
                       <td>
                         <div className="action-buttons" style={{ justifyContent: 'center' }}>
                           <button
-                            className="action-btn action-btn-view"
+                            className={`action-btn ev-action-btn ${evt.status?.toUpperCase() === 'PUBLISHED' ? 'ev-toggle-on' : 'ev-toggle-off'
+                              }`}
+                            title={
+                              evt.status?.toUpperCase() === 'CANCELLED'
+                                ? 'Cancelled event'
+                                : evt.status?.toUpperCase() === 'PUBLISHED'
+                                  ? 'Published – click to move to Draft'
+                                  : 'Draft – click to Publish'
+                            }
+                            disabled={evt.status?.toUpperCase() === 'CANCELLED'}
+                            onClick={() => handleToggleStatus(evt)}
+                          >
+                            {evt.status?.toUpperCase() === 'PUBLISHED'
+                              ? <ToggleRight size={20} />
+                              : <ToggleLeft size={20} />}
+                          </button>
+
+                          <button
+                            className="action-btn action-btn-view ev-action-btn"
                             title="View Event"
                             onClick={() => {
                               setSelectedEvent(evt);
                               setCurrentView('view');
                             }}
                           >
-                            👁️
+                            <Eye size={16} />
                           </button>
+
                           <button
-                            className="action-btn action-btn-edit"
+                            className="action-btn action-btn-edit ev-action-btn"
                             title="Edit Event"
                             onClick={() => handleStartEdit(evt.event_id)}
                           >
-                            ✏️
+                            <Pencil size={16} />
                           </button>
+
                           <button
-                            className="action-btn action-btn-delete"
+                            className="action-btn action-btn-delete ev-action-btn"
                             title="Delete Event"
                             onClick={() => handleDelete(evt.event_id)}
                           >
-                            🗑️
+                            <Trash2 size={16} />
                           </button>
                         </div>
                       </td>

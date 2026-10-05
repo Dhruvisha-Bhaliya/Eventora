@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import MainLayout from '../../layouts/user/MainLayout';
 import EventCard from '../../components/user/EventCard';
 import { getFeaturedEvents } from '../../services/api';
+import RecommendedEvents from '../../components/user/interests/RecommendedEvents';
 
 const HomePage = ({ onNavigate }) => {
   const [featuredEvents, setFeaturedEvents] = useState([]);
@@ -82,6 +83,7 @@ const HomePage = ({ onNavigate }) => {
           </div>
         </div>
       </section>
+      <RecommendedEvents />
 
       {/* Featured Events Section */}
       <section className="section-container">
