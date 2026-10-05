@@ -10,12 +10,13 @@ from app.models.categories import Category
 from app.models.events import Event
 from app.models.event_images import EventImage
 from app.models.event_food_menu import EventFoodMenu
-
-
+from app.models.user_interests import UserInterest
 
 from app.routers.auth import router as auth_router
 from app.routers.admin.adminEventRouter import router as admin_events_router
 from app.routers.admin.public_events import router as public_events_router
+from app.routers.interests import router as interests_router
+from app.routers.admin import admin_categories
 
 app = FastAPI()
 
@@ -49,6 +50,8 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(admin_events_router)
 app.include_router(public_events_router)
+app.include_router(interests_router)
+app.include_router(admin_categories.router)
 
 @app.get("/")
 def test_database():

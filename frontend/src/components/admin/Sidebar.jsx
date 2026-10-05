@@ -8,7 +8,8 @@ import {
   Bell,
   BarChart3,
   User,
-  LogOut
+  LogOut,
+  Tag
 } from 'lucide-react';
 
 import '../../styles/admin/adminDashboard.css';
@@ -25,6 +26,7 @@ const Sidebar = () => {
     { name: 'Notifications', path: '/admin/notifications', icon: Bell },
     { name: 'Reports', path: '/admin/reports', icon: BarChart3 },
     { name: 'Profile', path: '/admin/profile', icon: User },
+    { name: 'Categories', path: '/admin/categories', icon: Tag },
   ];
 
   const handleLogout = () => {
