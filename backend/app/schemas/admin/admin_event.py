@@ -277,3 +277,5 @@ class EventListResponse(BaseModel):
 
     status: str
 
+class EventStatusUpdate(BaseModel):
+    status: str

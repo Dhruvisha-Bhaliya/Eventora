@@ -103,7 +103,13 @@ const HomePage = ({ onNavigate }) => {
         ) : (
           <div className="events-grid">
             {featuredEvents.map((event) => (
-              <EventCard key={event.id} {...event} />
+              <EventCard
+                key={event.id}
+                {...event}
+                onRegister={(eventId) => {
+                  onNavigate('register', eventId);
+                }}
+              />
             ))}
           </div>
         )}

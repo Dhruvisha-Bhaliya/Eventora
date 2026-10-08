@@ -120,18 +120,32 @@ const ManageEvents = ({ onEditClick }) => {
 
   const handleToggleStatus = async (evt) => {
     const current = evt.status?.toUpperCase();
-    if (current === 'CANCELLED') return;
 
-    const nextStatus = current === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
+    if (current === "CANCELLED") {
+      return;
+    }
+
+    const nextStatus =
+      current === "PUBLISHED"
+        ? "DRAFT"
+        : "PUBLISHED";
 
     try {
-      await updateEventStatus(evt.event_id, nextStatus); setEvents((prev) =>
-        prev.map((e) =>
-          e.event_id === evt.event_id ? { ...e, status: nextStatus } : e
-        )
+      await updateEventStatus(
+        evt.event_id,
+        nextStatus
       );
+
+      // Get the latest data from database
+      await fetchEvents();
+
     } catch (err) {
-      alert(err.message || 'Failed to change event status.');
+      console.error("Status update failed:", err);
+
+      alert(
+        err.message ||
+        "Failed to change event status."
+      );
     }
   };
   const categoryOptions = Array.from(
