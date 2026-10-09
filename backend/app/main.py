@@ -12,11 +12,16 @@ from app.models.event_images import EventImage
 from app.models.event_food_menu import EventFoodMenu
 from app.models.user_interests import UserInterest
 
+from app.routers.registrations import router as registrations_router
 from app.routers.auth import router as auth_router
 from app.routers.admin.adminEventRouter import router as admin_events_router
 from app.routers.admin.public_events import router as public_events_router
 from app.routers.interests import router as interests_router
 from app.routers.admin import admin_categories
+from app.routers.admin.event_custom_fields import router as event_custom_fields_router
+from app.routers.admin.event_sessions import router as event_sessions_router
+from app.routers.tickets import router as tickets_router
+from app.routers.attendance import router as attendance_router
 
 app = FastAPI()
 
@@ -52,6 +57,11 @@ app.include_router(admin_events_router)
 app.include_router(public_events_router)
 app.include_router(interests_router)
 app.include_router(admin_categories.router)
+app.include_router(registrations_router)
+app.include_router(event_custom_fields_router)
+app.include_router(event_sessions_router)
+app.include_router(tickets_router)
+app.include_router(attendance_router)
 
 @app.get("/")
 def test_database():

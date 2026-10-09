@@ -27,7 +27,8 @@ from app.schemas.admin.admin_event import (
     EventResponse,
     EventListResponse,
     EventUpdate,
-    EventImageResponse
+    EventImageResponse,
+    EventStatusUpdate,
 )
 
 from app.routers.auth import get_current_user
@@ -311,6 +312,58 @@ def get_events(
         for event, category_name in events
     ]
 
+@router.patch(
+    "/{event_id}/status"
+)
+def update_event_status(
+    event_id: int,
+    status_data: EventStatusUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    # Only organizer can update status
+    if current_user.role != "ORGANIZER":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only organizers can update event status.",
+        )
+
+    # Find only the organizer's own event
+    event = (
+        db.query(Event)
+        .filter(
+            Event.event_id == event_id,
+            Event.organizer_id == current_user.user_id,
+        )
+        .first()
+    )
+
+    if not event:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found or unauthorized.",
+        )
+
+    # Allow only these statuses
+    new_status = status_data.status.upper()
+
+    if new_status not in ["DRAFT", "PUBLISHED"]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Status must be DRAFT or PUBLISHED.",
+        )
+
+    # Update status
+    event.status = new_status
+
+    db.commit()
+    db.refresh(event)
+
+    return {
+        "message": "Event status updated successfully.",
+        "event_id": event.event_id,
+        "status": event.status,
+    }
 
 @router.get(
     "/{event_id}",

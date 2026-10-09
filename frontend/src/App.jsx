@@ -7,6 +7,7 @@ import EventsPage from './pages/user/EventPage';
 import ProfilePage from './pages/user/ProfilePage';
 import InterestsPage from './pages/user/interests/InterestsPage';
 import RecommendedPage from './pages/user/interests/RecommendedPage';
+import EventRegistration from './pages/registrations/EventRegistration';
 
 import AdminLayout from './layouts/admin/AdminLayout';
 import Dashboard from './pages/admin/Dashboard';
@@ -18,6 +19,9 @@ import Reports from './pages/admin/Reports';
 import AdminProfile from './pages/admin/Profile';
 import ManageCategories from './pages/admin/ManageCategories';
 import Contact from './pages/user/Contact';
+import EventSessions from './pages/admin/EventSessions/EventSessions';
+import EventCustomFields from './pages/admin/EventCustomFields';
+import AttendanceScanner from './pages/admin/AttendanceScanner';
 
 function App() {
   return (
@@ -25,6 +29,10 @@ function App() {
       {/* User Roles */}
       <Route path="/" element={<HomePage />} />
       <Route path="/events" element={<EventsPage />} />
+      <Route
+        path="/events/:eventId/register"
+        element={<EventRegistration />}
+      />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/profile" element={<ProfilePage />} />
@@ -32,6 +40,10 @@ function App() {
       <Route path="*" element={<HomePage />} />
       <Route path="/interests" element={<InterestsPage />} />
       <Route path="/recommended" element={<RecommendedPage />} />
+      <Route
+        path="/events/:eventId/register"
+        element={<EventRegistration />}
+      />
 
       {/* Admin Roles */}
       <Route path="/admin" element={<AdminLayout />}>
@@ -44,7 +56,19 @@ function App() {
         <Route path="reports" element={<Reports />} />
         <Route path="profile" element={<AdminProfile />} />
         <Route path="categories" element={<ManageCategories />} />
+        <Route
+          path="event-sessions"
+          element={<EventSessions />}
+        />
+        <Route
+          path="event-custom-fields"
+          element={<EventCustomFields />}
+        />
       </Route>
+      <Route
+        path="/admin/attendance/scanner"
+        element={<AttendanceScanner />}
+      />
     </Routes>
   );
 }

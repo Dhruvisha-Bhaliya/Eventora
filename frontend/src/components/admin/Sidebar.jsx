@@ -9,7 +9,8 @@ import {
   BarChart3,
   User,
   LogOut,
-  Tag
+  Tag,
+  ListOrdered
 } from 'lucide-react';
 
 import '../../styles/admin/adminDashboard.css';
@@ -20,13 +21,17 @@ const Sidebar = () => {
 
   const navItems = [
     { name: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
-    { name: 'Manage Events', path: '/admin/events', icon: Calendar },
-    { name: 'Participants', path: '/admin/participants', icon: Users },
-    { name: 'Attendance', path: '/admin/attendance', icon: CheckSquare },
-    { name: 'Notifications', path: '/admin/notifications', icon: Bell },
-    { name: 'Reports', path: '/admin/reports', icon: BarChart3 },
-    { name: 'Profile', path: '/admin/profile', icon: User },
     { name: 'Categories', path: '/admin/categories', icon: Tag },
+    { name: 'Manage Events', path: '/admin/events', icon: Calendar },
+    { name: 'Event Sessions', path: '/admin/event-sessions', icon: Calendar },
+    { name: 'Event Custom Field', path: '/admin/event-custom-fields', icon: ListOrdered },
+
+    // { name: 'Participants', path: '/admin/participants', icon: Users },
+    // { name: 'Attendance', path: '/admin/attendance', icon: CheckSquare },
+    // { name: 'Notifications', path: '/admin/notifications', icon: Bell },
+    // { name: 'Reports', path: '/admin/reports', icon: BarChart3 },
+    { name: 'Profile', path: '/admin/profile', icon: User },
+
   ];
 
   const handleLogout = () => {
