@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
@@ -20,13 +21,12 @@ router = APIRouter(
 
 
 # =========================================================
-# Helper: Check Organizer
+# Helpers
 # =========================================================
 
 def check_organizer(current_user: User):
-
+    """Only organizers can create, view one, update or delete sessions."""
     if current_user.role != "ORGANIZER":
-
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only organizers can manage event sessions.",
@@ -41,306 +41,211 @@ class SessionSpeakerAssignment(BaseModel):
 class SessionSpeakersPayload(BaseModel):
     speakers: list[SessionSpeakerAssignment]
 
-# =========================================================
-# GET - Get all sessions of an event
-# =========================================================
+def serialize_session(session: EventSession, full: bool = False):
+    data = {
+        "session_id": session.session_id,
+        "event_id": session.session_event_id,
+        "session_name": session.session_name,
+        "description": session.description,
+        "start_datetime": session.start_datetime,
+        "end_datetime": session.end_datetime,
+        "display_order": session.display_order,
+    }
 
-@router.get("/event/{event_id}")
-def get_event_sessions(
+    if full:
+        data["created_at"] = session.created_at
+        data["updated_at"] = session.updated_at
 
-    event_id: int,
+    return data
 
-    current_user: User = Depends(
-        get_current_user
-    ),
 
-    db: Session = Depends(
-        get_db
-    ),
-):
-
-    check_organizer(current_user)
-
-    # ---------------------------------------------------------
-    # Find event
-    # ---------------------------------------------------------
-
-    event = (
-        db.query(Event)
-        .filter(
-            Event.event_id == event_id
-        )
-        .first()
-    )
+def get_owned_event_or_404(db: Session, event_id: int, current_user: User, message: str):
+    event = db.query(Event).filter(Event.event_id == event_id).first()
 
     if not event:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Event not found.",
-        )
-
-    # ---------------------------------------------------------
-    # Check event ownership
-    # ---------------------------------------------------------
+        raise HTTPException(status_code=404, detail="Event not found.")
 
     if event.organizer_id != current_user.user_id:
+        raise HTTPException(status_code=403, detail=message)
 
-        raise HTTPException(
-            status_code=403,
-            detail=(
-                "You are not allowed to manage "
-                "sessions for this event."
-            ),
-        )
-
-    # ---------------------------------------------------------
-    # Get sessions
-    # ---------------------------------------------------------
-
-    sessions = (
-        db.query(EventSession)
-        .filter(
-            EventSession.session_event_id == event_id
-        )
-        .order_by(
-            EventSession.display_order.asc()
-        )
-        .all()
-    )
-
-    # ---------------------------------------------------------
-    # Return sessions
-    # ---------------------------------------------------------
-
-    return [
-
-        {
-            "session_id": session.session_id,
-
-            "event_id": session.session_event_id,
-
-            "session_name": session.session_name,
-
-            "description": session.description,
-
-            "start_datetime": session.start_datetime,
-
-            "end_datetime": session.end_datetime,
-
-            "display_order": session.display_order,
-
-            "created_at": session.created_at,
-
-            "updated_at": session.updated_at,
-        }
-
-        for session in sessions
-    ]
+    return event
 
 
-# =========================================================
-# POST - Create new session
-# =========================================================
-
-@router.post(
-    "/",
-    status_code=status.HTTP_201_CREATED
-)
-def create_event_session(
-
-    event_id: int,
-
+def validate_session_values(
     session_name: str,
-
     start_datetime: datetime,
-
     end_datetime: datetime,
-
-    description: str | None = None,
-
-    display_order: int = 1,
-
-    current_user: User = Depends(
-        get_current_user
-    ),
-
-    db: Session = Depends(
-        get_db
-    ),
+    event: Event,
 ):
-
-    check_organizer(current_user)
-
-    # ---------------------------------------------------------
-    # Find event
-    # ---------------------------------------------------------
-
-    event = (
-        db.query(Event)
-        .filter(
-            Event.event_id == event_id
-        )
-        .first()
-    )
-
-    if not event:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Event not found.",
-        )
-
-    # ---------------------------------------------------------
-    # Check ownership
-    # ---------------------------------------------------------
-
-    if event.organizer_id != current_user.user_id:
-
-        raise HTTPException(
-            status_code=403,
-            detail="You are not allowed to modify this event.",
-        )
-
-    # ---------------------------------------------------------
-    # Validate session name
-    # ---------------------------------------------------------
-
     if not session_name.strip():
-
         raise HTTPException(
             status_code=400,
             detail="Session name cannot be empty.",
         )
 
-    # ---------------------------------------------------------
-    # Validate datetime
-    # ---------------------------------------------------------
-
     if end_datetime <= start_datetime:
-
         raise HTTPException(
             status_code=400,
             detail="End datetime must be after start datetime.",
         )
 
-    # ---------------------------------------------------------
-    # Session cannot start before event
-    # ---------------------------------------------------------
-
     if start_datetime < event.start_datetime:
-
         raise HTTPException(
             status_code=400,
             detail="Session cannot start before the event starts.",
         )
 
-    # ---------------------------------------------------------
-    # Session cannot end after event
-    # ---------------------------------------------------------
-
     if end_datetime > event.end_datetime:
-
         raise HTTPException(
             status_code=400,
             detail="Session cannot end after the event ends.",
         )
 
-    # ---------------------------------------------------------
-    # Validate display order
-    # ---------------------------------------------------------
 
+def next_display_order(db: Session, event_id: int) -> int:
+    """Highest display order of the event + 1 (1 for the first session)."""
+    last_order = (
+        db.query(func.max(EventSession.display_order))
+        .filter(EventSession.session_event_id == event_id)
+        .scalar()
+    )
+
+    return (last_order or 0) + 1
+
+
+def check_display_order_free(
+    db: Session,
+    event_id: int,
+    display_order: int,
+    exclude_session_id: int | None = None,
+):
     if display_order < 1:
-
         raise HTTPException(
             status_code=400,
             detail="Display order must be at least 1.",
         )
 
-    # ---------------------------------------------------------
-    # Check duplicate display order
-    # ---------------------------------------------------------
-
-    existing_order = (
-        db.query(EventSession)
-        .filter(
-            EventSession.session_event_id == event_id,
-
-            EventSession.display_order == display_order,
-        )
-        .first()
+    query = db.query(EventSession).filter(
+        EventSession.session_event_id == event_id,
+        EventSession.display_order == display_order,
     )
 
-    if existing_order:
+    if exclude_session_id is not None:
+        query = query.filter(EventSession.session_id != exclude_session_id)
 
+    if query.first():
         raise HTTPException(
             status_code=400,
             detail=(
-                "This display order is already "
-                "used for this event."
+                f"Display order {display_order} is already used for this event. "
+                f"The next free number is {next_display_order(db, event_id)}."
             ),
         )
 
-    # ---------------------------------------------------------
-    # Create session
-    # ---------------------------------------------------------
+
+# =========================================================
+# GET - Get all sessions of an event
+# Organizers can view their own event sessions.
+# Attendees can view sessions for published events.
+# =========================================================
+
+@router.get("/event/{event_id}")
+def get_event_sessions(
+    event_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    event = db.query(Event).filter(Event.event_id == event_id).first()
+
+    if not event:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found.",
+        )
+
+    if current_user.role == "ATTENDEE":
+        if event.status != "PUBLISHED":
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Event not found.",
+            )
+
+    elif current_user.role == "ORGANIZER":
+        if event.organizer_id != current_user.user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You are not allowed to view sessions for this event.",
+            )
+
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not allowed to view event sessions.",
+        )
+
+    # Time order first, so several sessions on one day appear in sequence.
+    sessions = (
+        db.query(EventSession)
+        .filter(EventSession.session_event_id == event_id)
+        .order_by(
+            EventSession.start_datetime.asc(),
+            EventSession.display_order.asc(),
+        )
+        .all()
+    )
+
+    return [serialize_session(session, full=True) for session in sessions]
+
+
+# =========================================================
+# POST - Create new session
+# display_order is optional: when it is not sent, the next
+# free number is used automatically.
+# =========================================================
+
+@router.post("/", status_code=status.HTTP_201_CREATED)
+def create_event_session(
+    event_id: int,
+    session_name: str,
+    start_datetime: datetime,
+    end_datetime: datetime,
+    description: str | None = None,
+    display_order: int | None = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    check_organizer(current_user)
+
+    event = get_owned_event_or_404(
+        db,
+        event_id,
+        current_user,
+        "You are not allowed to modify this event.",
+    )
+
+    validate_session_values(session_name, start_datetime, end_datetime, event)
+
+    if display_order is None:
+        display_order = next_display_order(db, event_id)
+    else:
+        check_display_order_free(db, event_id, display_order)
 
     new_session = EventSession(
-
         session_event_id=event_id,
-
         session_name=session_name.strip(),
-
-        description=(
-            description.strip()
-            if description
-            else None
-        ),
-
+        description=description.strip() if description else None,
         start_datetime=start_datetime,
-
         end_datetime=end_datetime,
-
         display_order=display_order,
     )
 
     db.add(new_session)
-
     db.commit()
-
     db.refresh(new_session)
 
-    # ---------------------------------------------------------
-    # Response
-    # ---------------------------------------------------------
-
     return {
-
         "message": "Event session created successfully.",
-
-        "session": {
-
-            "session_id":
-                new_session.session_id,
-
-            "event_id":
-                new_session.session_event_id,
-
-            "session_name":
-                new_session.session_name,
-
-            "description":
-                new_session.description,
-
-            "start_datetime":
-                new_session.start_datetime,
-
-            "end_datetime":
-                new_session.end_datetime,
-
-            "display_order":
-                new_session.display_order,
-        },
+        "session": serialize_session(new_session),
     }
 
 
@@ -350,103 +255,29 @@ def create_event_session(
 
 @router.get("/{session_id}")
 def get_event_session(
-
     session_id: int,
-
-    current_user: User = Depends(
-        get_current_user
-    ),
-
-    db: Session = Depends(
-        get_db
-    ),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
-
     check_organizer(current_user)
-
-    # ---------------------------------------------------------
-    # Find session
-    # ---------------------------------------------------------
 
     session = (
         db.query(EventSession)
-        .filter(
-            EventSession.session_id == session_id
-        )
+        .filter(EventSession.session_id == session_id)
         .first()
     )
 
     if not session:
+        raise HTTPException(status_code=404, detail="Event session not found.")
 
-        raise HTTPException(
-            status_code=404,
-            detail="Event session not found.",
-        )
-
-    # ---------------------------------------------------------
-    # Find parent event
-    # ---------------------------------------------------------
-
-    event = (
-        db.query(Event)
-        .filter(
-            Event.event_id ==
-            session.session_event_id
-        )
-        .first()
+    get_owned_event_or_404(
+        db,
+        session.session_event_id,
+        current_user,
+        "You are not allowed to view this session.",
     )
 
-    if not event:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Event not found.",
-        )
-
-    # ---------------------------------------------------------
-    # Check ownership
-    # ---------------------------------------------------------
-
-    if event.organizer_id != current_user.user_id:
-
-        raise HTTPException(
-            status_code=403,
-            detail="You are not allowed to view this session.",
-        )
-
-    # ---------------------------------------------------------
-    # Response
-    # ---------------------------------------------------------
-
-    return {
-
-        "session_id":
-            session.session_id,
-
-        "event_id":
-            session.session_event_id,
-
-        "session_name":
-            session.session_name,
-
-        "description":
-            session.description,
-
-        "start_datetime":
-            session.start_datetime,
-
-        "end_datetime":
-            session.end_datetime,
-
-        "display_order":
-            session.display_order,
-
-        "created_at":
-            session.created_at,
-
-        "updated_at":
-            session.updated_at,
-    }
+    return serialize_session(session, full=True)
 
 
 # =========================================================
@@ -455,214 +286,58 @@ def get_event_session(
 
 @router.put("/{session_id}")
 def update_event_session(
-
     session_id: int,
-
     session_name: str,
-
     start_datetime: datetime,
-
     end_datetime: datetime,
-
     description: str | None = None,
-
-    display_order: int = 1,
-
-    current_user: User = Depends(
-        get_current_user
-    ),
-
-    db: Session = Depends(
-        get_db
-    ),
+    display_order: int | None = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
-
     check_organizer(current_user)
-
-    # ---------------------------------------------------------
-    # Find session
-    # ---------------------------------------------------------
 
     session = (
         db.query(EventSession)
-        .filter(
-            EventSession.session_id == session_id
-        )
+        .filter(EventSession.session_id == session_id)
         .first()
     )
 
     if not session:
+        raise HTTPException(status_code=404, detail="Event session not found.")
 
-        raise HTTPException(
-            status_code=404,
-            detail="Event session not found.",
-        )
-
-    # ---------------------------------------------------------
-    # Find parent event
-    # ---------------------------------------------------------
-
-    event = (
-        db.query(Event)
-        .filter(
-            Event.event_id ==
-            session.session_event_id
-        )
-        .first()
+    event = get_owned_event_or_404(
+        db,
+        session.session_event_id,
+        current_user,
+        "You are not allowed to modify this session.",
     )
 
-    if not event:
+    validate_session_values(session_name, start_datetime, end_datetime, event)
 
-        raise HTTPException(
-            status_code=404,
-            detail="Event not found.",
-        )
+    # Keep the current order when none is sent.
+    if display_order is None:
+        display_order = session.display_order
 
-    # ---------------------------------------------------------
-    # Check ownership
-    # ---------------------------------------------------------
-
-    if event.organizer_id != current_user.user_id:
-
-        raise HTTPException(
-            status_code=403,
-            detail="You are not allowed to modify this session.",
-        )
-
-    # ---------------------------------------------------------
-    # Validate session name
-    # ---------------------------------------------------------
-
-    if not session_name.strip():
-
-        raise HTTPException(
-            status_code=400,
-            detail="Session name cannot be empty.",
-        )
-
-    # ---------------------------------------------------------
-    # Validate datetime
-    # ---------------------------------------------------------
-
-    if end_datetime <= start_datetime:
-
-        raise HTTPException(
-            status_code=400,
-            detail="End datetime must be after start datetime.",
-        )
-
-    # ---------------------------------------------------------
-    # Validate against parent event
-    # ---------------------------------------------------------
-
-    if start_datetime < event.start_datetime:
-
-        raise HTTPException(
-            status_code=400,
-            detail="Session cannot start before the event starts.",
-        )
-
-    if end_datetime > event.end_datetime:
-
-        raise HTTPException(
-            status_code=400,
-            detail="Session cannot end after the event ends.",
-        )
-
-    # ---------------------------------------------------------
-    # Validate display order
-    # ---------------------------------------------------------
-
-    if display_order < 1:
-
-        raise HTTPException(
-            status_code=400,
-            detail="Display order must be at least 1.",
-        )
-
-    # ---------------------------------------------------------
-    # Check duplicate order
-    # ---------------------------------------------------------
-
-    existing_order = (
-        db.query(EventSession)
-        .filter(
-
-            EventSession.session_event_id ==
-            session.session_event_id,
-
-            EventSession.display_order ==
-            display_order,
-
-            EventSession.session_id !=
-            session_id,
-        )
-        .first()
+    check_display_order_free(
+        db,
+        session.session_event_id,
+        display_order,
+        exclude_session_id=session_id,
     )
-
-    if existing_order:
-
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "This display order is already "
-                "used for this event."
-            ),
-        )
-
-    # ---------------------------------------------------------
-    # Update
-    # ---------------------------------------------------------
 
     session.session_name = session_name.strip()
-
-    session.description = (
-        description.strip()
-        if description
-        else None
-    )
-
+    session.description = description.strip() if description else None
     session.start_datetime = start_datetime
-
     session.end_datetime = end_datetime
-
     session.display_order = display_order
 
     db.commit()
-
     db.refresh(session)
 
-    # ---------------------------------------------------------
-    # Response
-    # ---------------------------------------------------------
-
     return {
-
         "message": "Event session updated successfully.",
-
-        "session": {
-
-            "session_id":
-                session.session_id,
-
-            "event_id":
-                session.session_event_id,
-
-            "session_name":
-                session.session_name,
-
-            "description":
-                session.description,
-
-            "start_datetime":
-                session.start_datetime,
-
-            "end_datetime":
-                session.end_datetime,
-
-            "display_order":
-                session.display_order,
-        },
+        "session": serialize_session(session),
     }
 
 
@@ -672,81 +347,35 @@ def update_event_session(
 
 @router.delete("/{session_id}")
 def delete_event_session(
-
     session_id: int,
-
-    current_user: User = Depends(
-        get_current_user
-    ),
-
-    db: Session = Depends(
-        get_db
-    ),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
-
     check_organizer(current_user)
-
-    # ---------------------------------------------------------
-    # Find session
-    # ---------------------------------------------------------
 
     session = (
         db.query(EventSession)
-        .filter(
-            EventSession.session_id == session_id
-        )
+        .filter(EventSession.session_id == session_id)
         .first()
     )
 
     if not session:
+        raise HTTPException(status_code=404, detail="Event session not found.")
 
-        raise HTTPException(
-            status_code=404,
-            detail="Event session not found.",
-        )
-
-    # ---------------------------------------------------------
-    # Find parent event
-    # ---------------------------------------------------------
-
-    event = (
-        db.query(Event)
-        .filter(
-            Event.event_id ==
-            session.session_event_id
-        )
-        .first()
+    get_owned_event_or_404(
+        db,
+        session.session_event_id,
+        current_user,
+        "You are not allowed to delete this session.",
     )
 
-    if not event:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Event not found.",
-        )
-
-    # ---------------------------------------------------------
-    # Check ownership
-    # ---------------------------------------------------------
-
-    if event.organizer_id != current_user.user_id:
-
-        raise HTTPException(
-            status_code=403,
-            detail="You are not allowed to delete this session.",
-        )
-
-    # ---------------------------------------------------------
-    # Delete
-    # ---------------------------------------------------------
-
     db.delete(session)
-
     db.commit()
 
     return {
         "message": "Event session deleted successfully."
     }
+
 
 # =========================================================
 # GET - Get speakers assigned to a session
@@ -774,9 +403,7 @@ def get_session_speakers(
 
     event = (
         db.query(Event)
-        .filter(
-            Event.event_id == session.session_event_id
-        )
+        .filter(Event.event_id == session.session_event_id)
         .first()
     )
 
@@ -808,6 +435,7 @@ def get_session_speakers(
         for assignment, speaker in rows
     ]
 
+
 # =========================================================
 # PUT - Save speakers assigned to a session
 # =========================================================
@@ -835,9 +463,7 @@ def save_session_speakers(
 
     event = (
         db.query(Event)
-        .filter(
-            Event.event_id == session.session_event_id
-        )
+        .filter(Event.event_id == session.session_event_id)
         .first()
     )
 
@@ -871,9 +497,7 @@ def save_session_speakers(
 
         speaker = (
             db.query(Speaker)
-            .filter(
-                Speaker.speaker_id == item.speaker_id
-            )
+            .filter(Speaker.speaker_id == item.speaker_id)
             .first()
         )
 

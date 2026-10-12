@@ -25,6 +25,7 @@ from app.routers.admin.event_sessions import router as event_sessions_router
 from app.routers.tickets import router as tickets_router
 from app.routers.attendance import router as attendance_router
 from app.routers.admin.admin_speaker import router as event_speaker_router
+from app.routers.profile import router as profile_router
 
 app = FastAPI()
 
@@ -66,6 +67,7 @@ app.include_router(event_sessions_router)
 app.include_router(tickets_router)
 app.include_router(attendance_router)
 app.include_router(event_speaker_router)
+app.include_router(profile_router)
 
 @app.get("/")
 def test_database():
