@@ -148,7 +148,9 @@ export const createEvent = async (eventPayload, imageFile = null) => {
   const data = await response.json();
   if (!response.ok) {
     if (Array.isArray(data.detail)) {
-      const msg = data.detail.map((err) => `${err.loc.join('->')}: ${err.msg}`).join(', ');
+      const msg = data.detail
+        .map((err) => `${err.loc.join('->')}: ${err.msg}`)
+        .join(', ');
       throw new Error(msg);
     }
     throw new Error(data.detail || 'Failed to create event.');
@@ -182,7 +184,7 @@ export const getEvent = async (eventId) => {
 // Alias export to maintain naming compatibility with EditEvent component
 export const getEventById = getEvent;
 
-// Handles updating an existing event with multipart endpoint (supports updated image or json string payload)
+// Handles updating an existing event with multipart endpoint
 export const updateEvent = async (eventId, eventPayload, imageFile = null) => {
   const token = getAuthToken();
 
@@ -208,7 +210,9 @@ export const updateEvent = async (eventId, eventPayload, imageFile = null) => {
   const data = await response.json();
   if (!response.ok) {
     if (Array.isArray(data.detail)) {
-      const msg = data.detail.map((err) => `${err.loc.join('->')}: ${err.msg}`).join(', ');
+      const msg = data.detail
+        .map((err) => `${err.loc.join('->')}: ${err.msg}`)
+        .join(', ');
       throw new Error(msg);
     }
     throw new Error(data.detail || 'Failed to update event.');
@@ -239,15 +243,17 @@ export const deleteEvent = async (eventId) => {
   return data;
 };
 
-// Append this to src/api.js
-
+// FEATURED EVENTS
 export const getFeaturedEvents = async (limit = 6) => {
-  const response = await fetch(`${API_BASE_URL}/api/events/featured?limit=${limit}`, {
-    method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  });
+  const response = await fetch(
+    `${API_BASE_URL}/api/events/featured?limit=${limit}`,
+    {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    }
+  );
 
   const data = await response.json();
   if (!response.ok) {
@@ -260,42 +266,62 @@ export const getFeaturedEvents = async (limit = 6) => {
 export const getInterestCategories = async () => {
   const response = await fetch(`${API_BASE_URL}/api/interests/categories`);
   const data = await response.json();
-  if (!response.ok) throw new Error(data.detail || 'Failed to fetch categories.');
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to fetch categories.');
+  }
   return data;
 };
 
 export const getMyInterests = async () => {
   const token = getAuthToken();
   if (!token) throw new Error('You are not logged in.');
+
   const response = await fetch(`${API_BASE_URL}/api/interests/me`, {
     headers: { Authorization: `Bearer ${token}` },
   });
+
   const data = await response.json();
-  if (!response.ok) throw new Error(data.detail || 'Failed to fetch interests.');
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to fetch interests.');
+  }
   return data;
 };
 
 export const saveMyInterests = async (categoryIds) => {
   const token = getAuthToken();
   if (!token) throw new Error('You are not logged in.');
+
   const response = await fetch(`${API_BASE_URL}/api/interests/me`, {
     method: 'PUT',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
     body: JSON.stringify({ category_ids: categoryIds }),
   });
+
   const data = await response.json();
-  if (!response.ok) throw new Error(data.detail || 'Failed to save interests.');
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to save interests.');
+  }
   return data;
 };
 
 export const getRecommendedEvents = async (limit = 6) => {
   const token = getAuthToken();
   if (!token) throw new Error('You are not logged in.');
-  const response = await fetch(`${API_BASE_URL}/api/interests/recommended?limit=${limit}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/interests/recommended?limit=${limit}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
+
   const data = await response.json();
-  if (!response.ok) throw new Error(data.detail || 'Failed to fetch recommendations.');
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to fetch recommendations.');
+  }
   return data;
 };
 
@@ -303,7 +329,6 @@ const handleCategoryResponse = async (response, fallbackMessage) => {
   const data = await response.json();
 
   if (!response.ok) {
-    // FastAPI validation errors come back as an array
     if (Array.isArray(data.detail)) {
       const msg = data.detail
         .map((err) => `${err.loc.join('->')}: ${err.msg}`)
@@ -329,7 +354,7 @@ const categoryAuthHeaders = (withJson = false) => {
   };
 };
 
-// List all categories (active + inactive, with event_count)
+// ADMIN CATEGORIES
 export const getAdminCategories = async () => {
   const response = await fetch(`${API_BASE_URL}/api/admin/categories`, {
     method: 'GET',
@@ -339,17 +364,18 @@ export const getAdminCategories = async () => {
   return handleCategoryResponse(response, 'Failed to fetch categories.');
 };
 
-// Get a single category
 export const getAdminCategoryById = async (categoryId) => {
-  const response = await fetch(`${API_BASE_URL}/api/admin/categories/${categoryId}`, {
-    method: 'GET',
-    headers: categoryAuthHeaders(),
-  });
+  const response = await fetch(
+    `${API_BASE_URL}/api/admin/categories/${categoryId}`,
+    {
+      method: 'GET',
+      headers: categoryAuthHeaders(),
+    }
+  );
 
   return handleCategoryResponse(response, 'Failed to fetch category.');
 };
 
-// Create: payload = { name, description, is_active }
 export const createAdminCategory = async (categoryPayload) => {
   const response = await fetch(`${API_BASE_URL}/api/admin/categories`, {
     method: 'POST',
@@ -360,33 +386,39 @@ export const createAdminCategory = async (categoryPayload) => {
   return handleCategoryResponse(response, 'Failed to create category.');
 };
 
-// Update: payload = { name?, description?, is_active? }
 export const updateAdminCategory = async (categoryId, categoryPayload) => {
-  const response = await fetch(`${API_BASE_URL}/api/admin/categories/${categoryId}`, {
-    method: 'PUT',
-    headers: categoryAuthHeaders(true),
-    body: JSON.stringify(categoryPayload),
-  });
+  const response = await fetch(
+    `${API_BASE_URL}/api/admin/categories/${categoryId}`,
+    {
+      method: 'PUT',
+      headers: categoryAuthHeaders(true),
+      body: JSON.stringify(categoryPayload),
+    }
+  );
 
   return handleCategoryResponse(response, 'Failed to update category.');
 };
 
-// Activate / deactivate
 export const toggleAdminCategoryStatus = async (categoryId) => {
-  const response = await fetch(`${API_BASE_URL}/api/admin/categories/${categoryId}/toggle`, {
-    method: 'PATCH',
-    headers: categoryAuthHeaders(),
-  });
+  const response = await fetch(
+    `${API_BASE_URL}/api/admin/categories/${categoryId}/toggle`,
+    {
+      method: 'PATCH',
+      headers: categoryAuthHeaders(),
+    }
+  );
 
   return handleCategoryResponse(response, 'Failed to change category status.');
 };
 
-// Delete (backend blocks it with 409 if events still use the category)
 export const deleteAdminCategory = async (categoryId) => {
-  const response = await fetch(`${API_BASE_URL}/api/admin/categories/${categoryId}`, {
-    method: 'DELETE',
-    headers: categoryAuthHeaders(),
-  });
+  const response = await fetch(
+    `${API_BASE_URL}/api/admin/categories/${categoryId}`,
+    {
+      method: 'DELETE',
+      headers: categoryAuthHeaders(),
+    }
+  );
 
   return handleCategoryResponse(response, 'Failed to delete category.');
 };
@@ -395,19 +427,17 @@ export const updateEventStatus = async (eventId, newStatus) => {
   const token = getAuthToken();
 
   if (!token) {
-    throw new Error("No authentication token found.");
+    throw new Error('No authentication token found.');
   }
 
   try {
     const response = await axios.patch(
       `${API_BASE_URL}/api/admin/events/${eventId}/status`,
-      {
-        status: newStatus,
-      },
+      { status: newStatus },
       {
         headers: {
           Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
+          'Content-Type': 'application/json',
         },
       }
     );
@@ -415,13 +445,12 @@ export const updateEventStatus = async (eventId, newStatus) => {
     return response.data;
   } catch (error) {
     console.error(
-      "Failed to update event status:",
+      'Failed to update event status:',
       error.response?.data || error
     );
 
     throw new Error(
-      error.response?.data?.detail ||
-      "Failed to update event status."
+      error.response?.data?.detail || 'Failed to update event status.'
     );
   }
 };
@@ -430,7 +459,6 @@ export const updateEventStatus = async (eventId, newStatus) => {
 // EVENT REGISTRATION
 // ============================================================
 
-// Get custom registration fields for an event
 export const getEventRegistrationFields = async (eventId) => {
   const response = await fetch(
     `${API_BASE_URL}/registrations/form/${eventId}`,
@@ -445,20 +473,13 @@ export const getEventRegistrationFields = async (eventId) => {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || 'Failed to load registration form.'
-    );
+    throw new Error(data.detail || 'Failed to load registration form.');
   }
 
   return data;
 };
 
-
-// Create event registration
-export const createRegistration = async (
-  eventId,
-  fieldValues = {}
-) => {
+export const createRegistration = async (eventId, fieldValues = {}) => {
   const token = getAuthToken();
 
   if (!token) {
@@ -480,14 +501,13 @@ export const createRegistration = async (
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || 'Registration failed.'
-    );
+    throw new Error(data.detail || 'Registration failed.');
   }
 
   return data;
 };
 
+// EVENT SESSIONS
 export const getEventSessions = async (eventId) => {
   const token = getAuthToken();
 
@@ -509,16 +529,12 @@ export const getEventSessions = async (eventId) => {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || 'Failed to fetch event sessions.'
-    );
+    throw new Error(data.detail || 'Failed to fetch event sessions.');
   }
 
   return data;
 };
 
-
-// Create new event session
 export const createEventSession = async (sessionData) => {
   const token = getAuthToken();
 
@@ -545,10 +561,7 @@ export const createEventSession = async (sessionData) => {
     params.append('address', sessionData.address);
   }
 
-  params.append(
-    'display_order',
-    sessionData.display_order || 1
-  );
+  params.append('display_order', sessionData.display_order || 1);
 
   const response = await fetch(
     `${API_BASE_URL}/event-sessions/?${params.toString()}`,
@@ -563,16 +576,12 @@ export const createEventSession = async (sessionData) => {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || 'Failed to create event session.'
-    );
+    throw new Error(data.detail || 'Failed to create event session.');
   }
 
   return data;
 };
 
-
-// Get one event session
 export const getEventSession = async (sessionId) => {
   const token = getAuthToken();
 
@@ -594,20 +603,13 @@ export const getEventSession = async (sessionId) => {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || 'Failed to fetch event session.'
-    );
+    throw new Error(data.detail || 'Failed to fetch event session.');
   }
 
   return data;
 };
 
-
-// Update event session
-export const updateEventSession = async (
-  sessionId,
-  sessionData
-) => {
+export const updateEventSession = async (sessionId, sessionData) => {
   const token = getAuthToken();
 
   if (!token) {
@@ -632,10 +634,7 @@ export const updateEventSession = async (
     params.append('address', sessionData.address);
   }
 
-  params.append(
-    'display_order',
-    sessionData.display_order || 1
-  );
+  params.append('display_order', sessionData.display_order || 1);
 
   const response = await fetch(
     `${API_BASE_URL}/event-sessions/${sessionId}?${params.toString()}`,
@@ -650,16 +649,12 @@ export const updateEventSession = async (
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || 'Failed to update event session.'
-    );
+    throw new Error(data.detail || 'Failed to update event session.');
   }
 
   return data;
 };
 
-
-// Delete event session
 export const deleteEventSession = async (sessionId) => {
   const token = getAuthToken();
 
@@ -680,9 +675,7 @@ export const deleteEventSession = async (sessionId) => {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || 'Failed to delete event session.'
-    );
+    throw new Error(data.detail || 'Failed to delete event session.');
   }
 
   return data;
@@ -692,15 +685,11 @@ export const deleteEventSession = async (sessionId) => {
 // EVENT CUSTOM FIELDS
 // ============================================================
 
-// ------------------------------------------------------------
-// GET ALL EVENTS FOR ORGANIZER
-// Used by EventCustomFields page event dropdown
-// ------------------------------------------------------------
 export const getOrganizerEvents = async () => {
   const token = getAuthToken();
 
   if (!token) {
-    throw new Error("You are not logged in.");
+    throw new Error('You are not logged in.');
   }
 
   try {
@@ -716,37 +705,31 @@ export const getOrganizerEvents = async () => {
     return response.data;
   } catch (error) {
     console.error(
-      "Failed to fetch organizer events:",
+      'Failed to fetch organizer events:',
       error.response?.data || error
     );
 
     throw new Error(
-      error.response?.data?.detail ||
-      "Failed to load your events."
+      error.response?.data?.detail || 'Failed to load your events.'
     );
   }
 };
 
-
-// ------------------------------------------------------------
-// GET CUSTOM FIELDS FOR SELECTED EVENT
-// Organizer only
-// ------------------------------------------------------------
 export const getEventCustomFields = async (eventId) => {
   const token = getAuthToken();
 
   if (!token) {
-    throw new Error("Authentication token not found.");
+    throw new Error('Authentication token not found.');
   }
 
   if (!eventId) {
-    throw new Error("Event ID is required.");
+    throw new Error('Event ID is required.');
   }
 
   const response = await fetch(
     `${API_BASE_URL}/event-custom-fields/event/${eventId}`,
     {
-      method: "GET",
+      method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -757,124 +740,82 @@ export const getEventCustomFields = async (eventId) => {
 
   if (!response.ok) {
     throw new Error(
-      data.detail ||
-      "Failed to load custom registration fields."
+      data.detail || 'Failed to load custom registration fields.'
     );
   }
 
   return data;
 };
 
-
-// ------------------------------------------------------------
-// GET PUBLIC CUSTOM FIELDS FOR ATTENDEE
-// No authentication required
-// ------------------------------------------------------------
 export const getPublicEventCustomFields = async (eventId) => {
   if (!eventId) {
-    throw new Error("Event ID is required.");
+    throw new Error('Event ID is required.');
   }
 
   const response = await fetch(
     `${API_BASE_URL}/event-custom-fields/public/event/${eventId}`,
     {
-      method: "GET",
+      method: 'GET',
     }
   );
 
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail ||
-      "Failed to load registration fields."
-    );
+    throw new Error(data.detail || 'Failed to load registration fields.');
   }
 
   return data;
 };
 
-
-// ------------------------------------------------------------
-// CREATE CUSTOM REGISTRATION FIELD
-// Organizer only
-// ------------------------------------------------------------
 export const createEventCustomField = async (fieldData) => {
   const token = getAuthToken();
 
   if (!token) {
-    throw new Error("Authentication token not found.");
+    throw new Error('Authentication token not found.');
   }
 
   if (!fieldData.event_id) {
-    throw new Error("Event ID is required.");
+    throw new Error('Event ID is required.');
   }
 
   if (!fieldData.field_name?.trim()) {
-    throw new Error("Field name is required.");
+    throw new Error('Field name is required.');
   }
 
   if (!fieldData.field_type) {
-    throw new Error("Field type is required.");
+    throw new Error('Field type is required.');
   }
 
   const formData = new FormData();
 
+  formData.append('event_id', String(fieldData.event_id));
+  formData.append('field_name', fieldData.field_name.trim());
+  formData.append('field_type', fieldData.field_type);
+  formData.append('is_required', String(Boolean(fieldData.is_required)));
   formData.append(
-    "event_id",
-    String(fieldData.event_id)
+    'display_order',
+    String(Number(fieldData.display_order) || 1)
   );
 
-  formData.append(
-    "field_name",
-    fieldData.field_name.trim()
-  );
-
-  formData.append(
-    "field_type",
-    fieldData.field_type
-  );
-
-  formData.append(
-    "is_required",
-    String(Boolean(fieldData.is_required))
-  );
-
-  formData.append(
-    "display_order",
-    String(
-      Number(fieldData.display_order) || 1
-    )
-  );
-
-  // SELECT field options
-  if (
-    fieldData.field_type === "SELECT" &&
-    fieldData.options
-  ) {
+  if (fieldData.field_type === 'SELECT' && fieldData.options) {
     const options = Array.isArray(fieldData.options)
       ? fieldData.options
       : String(fieldData.options)
-        .split(",")
-        .map((option) => option.trim())
-        .filter(Boolean);
+          .split(',')
+          .map((option) => option.trim())
+          .filter(Boolean);
 
-    formData.append(
-      "options",
-      options.join(",")
-    );
+    formData.append('options', options.join(','));
   }
 
-  const response = await fetch(
-    `${API_BASE_URL}/event-custom-fields/`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      body: formData,
-    }
-  );
+  const response = await fetch(`${API_BASE_URL}/event-custom-fields/`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
 
   const data = await response.json();
 
@@ -882,48 +823,35 @@ export const createEventCustomField = async (fieldData) => {
     if (Array.isArray(data.detail)) {
       const message = data.detail
         .map((error) => {
-          const location = error.loc
-            ? error.loc.join(" -> ")
-            : "";
-
-          return location
-            ? `${location}: ${error.msg}`
-            : error.msg;
+          const location = error.loc ? error.loc.join(' -> ') : '';
+          return location ? `${location}: ${error.msg}` : error.msg;
         })
-        .join(", ");
+        .join(', ');
 
       throw new Error(message);
     }
 
-    throw new Error(
-      data.detail ||
-      "Failed to create custom field."
-    );
+    throw new Error(data.detail || 'Failed to create custom field.');
   }
 
   return data;
 };
 
-
-// ------------------------------------------------------------
-// GET SINGLE CUSTOM FIELD
-// Organizer only
-// ------------------------------------------------------------
 export const getEventCustomField = async (fieldId) => {
   const token = getAuthToken();
 
   if (!token) {
-    throw new Error("Authentication token not found.");
+    throw new Error('Authentication token not found.');
   }
 
   if (!fieldId) {
-    throw new Error("Field ID is required.");
+    throw new Error('Field ID is required.');
   }
 
   const response = await fetch(
     `${API_BASE_URL}/event-custom-fields/${fieldId}`,
     {
-      method: "GET",
+      method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -933,88 +861,56 @@ export const getEventCustomField = async (fieldId) => {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail ||
-      "Failed to fetch custom field."
-    );
+    throw new Error(data.detail || 'Failed to fetch custom field.');
   }
 
   return data;
 };
 
-
-// ------------------------------------------------------------
-// UPDATE CUSTOM REGISTRATION FIELD
-// Organizer only
-// ------------------------------------------------------------
-export const updateEventCustomField = async (
-  fieldId,
-  fieldData
-) => {
+export const updateEventCustomField = async (fieldId, fieldData) => {
   const token = getAuthToken();
 
   if (!token) {
-    throw new Error("Authentication token not found.");
+    throw new Error('Authentication token not found.');
   }
 
   if (!fieldId) {
-    throw new Error("Field ID is required.");
+    throw new Error('Field ID is required.');
   }
 
   if (!fieldData.field_name?.trim()) {
-    throw new Error("Field name is required.");
+    throw new Error('Field name is required.');
   }
 
   if (!fieldData.field_type) {
-    throw new Error("Field type is required.");
+    throw new Error('Field type is required.');
   }
 
   const formData = new FormData();
 
+  formData.append('field_name', fieldData.field_name.trim());
+  formData.append('field_type', fieldData.field_type);
+  formData.append('is_required', String(Boolean(fieldData.is_required)));
   formData.append(
-    "field_name",
-    fieldData.field_name.trim()
+    'display_order',
+    String(Number(fieldData.display_order) || 1)
   );
 
-  formData.append(
-    "field_type",
-    fieldData.field_type
-  );
-
-  formData.append(
-    "is_required",
-    String(Boolean(fieldData.is_required))
-  );
-
-  formData.append(
-    "display_order",
-    String(
-      Number(fieldData.display_order) || 1
-    )
-  );
-
-  // SELECT field options
-  if (
-    fieldData.field_type === "SELECT" &&
-    fieldData.options
-  ) {
+  if (fieldData.field_type === 'SELECT' && fieldData.options) {
     const options = Array.isArray(fieldData.options)
       ? fieldData.options
       : String(fieldData.options)
-        .split(",")
-        .map((option) => option.trim())
-        .filter(Boolean);
+          .split(',')
+          .map((option) => option.trim())
+          .filter(Boolean);
 
-    formData.append(
-      "options",
-      options.join(",")
-    );
+    formData.append('options', options.join(','));
   }
 
   const response = await fetch(
     `${API_BASE_URL}/event-custom-fields/${fieldId}`,
     {
-      method: "PUT",
+      method: 'PUT',
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -1028,48 +924,35 @@ export const updateEventCustomField = async (
     if (Array.isArray(data.detail)) {
       const message = data.detail
         .map((error) => {
-          const location = error.loc
-            ? error.loc.join(" -> ")
-            : "";
-
-          return location
-            ? `${location}: ${error.msg}`
-            : error.msg;
+          const location = error.loc ? error.loc.join(' -> ') : '';
+          return location ? `${location}: ${error.msg}` : error.msg;
         })
-        .join(", ");
+        .join(', ');
 
       throw new Error(message);
     }
 
-    throw new Error(
-      data.detail ||
-      "Failed to update custom field."
-    );
+    throw new Error(data.detail || 'Failed to update custom field.');
   }
 
   return data;
 };
 
-
-// ------------------------------------------------------------
-// DELETE CUSTOM REGISTRATION FIELD
-// Organizer only
-// ------------------------------------------------------------
 export const deleteEventCustomField = async (fieldId) => {
   const token = getAuthToken();
 
   if (!token) {
-    throw new Error("Authentication token not found.");
+    throw new Error('Authentication token not found.');
   }
 
   if (!fieldId) {
-    throw new Error("Field ID is required.");
+    throw new Error('Field ID is required.');
   }
 
   const response = await fetch(
     `${API_BASE_URL}/event-custom-fields/${fieldId}`,
     {
-      method: "DELETE",
+      method: 'DELETE',
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -1079,15 +962,13 @@ export const deleteEventCustomField = async (fieldId) => {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail ||
-      "Failed to delete custom field."
-    );
+    throw new Error(data.detail || 'Failed to delete custom field.');
   }
 
   return data;
 };
 
+// MY REGISTRATION
 export const getMyRegistration = async (eventId) => {
   const token = getAuthToken();
 
@@ -1108,9 +989,7 @@ export const getMyRegistration = async (eventId) => {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || 'Failed to check registration.'
-    );
+    throw new Error(data.detail || 'Failed to check registration.');
   }
 
   return data;
@@ -1136,9 +1015,7 @@ export const getMyTicket = async (registrationId) => {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || 'Ticket not found.'
-    );
+    throw new Error(data.detail || 'Ticket not found.');
   }
 
   return data;
@@ -1148,13 +1025,13 @@ export const checkInAttendee = async (qrToken) => {
   const token = getAuthToken();
 
   if (!token) {
-    throw new Error("Please login first.");
+    throw new Error('Please login first.');
   }
 
   const response = await fetch(
     `${API_BASE_URL}/attendance/check-in?qr_token=${encodeURIComponent(qrToken)}`,
     {
-      method: "POST",
+      method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -1164,9 +1041,7 @@ export const checkInAttendee = async (qrToken) => {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || "Failed to check in attendee."
-    );
+    throw new Error(data.detail || 'Failed to check in attendee.');
   }
 
   return data;
@@ -1180,9 +1055,9 @@ export const getEventFoodMenu = async (eventId) => {
   const response = await fetch(
     `${API_BASE_URL}/registrations/event/${eventId}/food-menu`,
     {
-      method: "GET",
+      method: 'GET',
       headers: {
-        "Content-Type": "application/json",
+        'Content-Type': 'application/json',
       },
     }
   );
@@ -1190,13 +1065,15 @@ export const getEventFoodMenu = async (eventId) => {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || "Failed to load food menu."
-    );
+    throw new Error(data.detail || 'Failed to load food menu.');
   }
 
   return data;
 };
+
+// ============================================================
+// SPEAKER MANAGEMENT
+// ============================================================
 
 const SPEAKER_API = `${API_BASE_URL}/api/admin/speakers`;
 
@@ -1204,13 +1081,13 @@ export const getSpeakers = async (includeInactive = false) => {
   const token = getAuthToken();
 
   if (!token) {
-    throw new Error("Please login first.");
+    throw new Error('Please login first.');
   }
 
   const response = await fetch(
     `${SPEAKER_API}?include_inactive=${includeInactive}`,
     {
-      method: "GET",
+      method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -1220,9 +1097,7 @@ export const getSpeakers = async (includeInactive = false) => {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || "Failed to load speakers."
-    );
+    throw new Error(data.detail || 'Failed to load speakers.');
   }
 
   return data;
@@ -1232,29 +1107,24 @@ export const getSpeakerById = async (speakerId) => {
   const token = getAuthToken();
 
   if (!token) {
-    throw new Error("Please login first.");
+    throw new Error('Please login first.');
   }
 
   if (!speakerId) {
-    throw new Error("Speaker ID is required.");
+    throw new Error('Speaker ID is required.');
   }
 
-  const response = await fetch(
-    `${SPEAKER_API}/${speakerId}`,
-    {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    }
-  );
+  const response = await fetch(`${SPEAKER_API}/${speakerId}`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
 
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || "Failed to load speaker."
-    );
+    throw new Error(data.detail || 'Failed to load speaker.');
   }
 
   return data;
@@ -1264,42 +1134,26 @@ export const createSpeaker = async (speakerData) => {
   const token = getAuthToken();
 
   if (!token) {
-    throw new Error("Please login first.");
+    throw new Error('Please login first.');
   }
 
   if (!speakerData || !speakerData.full_name?.trim()) {
-    throw new Error("Speaker name is required.");
+    throw new Error('Speaker name is required.');
   }
 
   const response = await fetch(SPEAKER_API, {
-    method: "POST",
+    method: 'POST',
     headers: {
-      "Content-Type": "application/json",
+      'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(speakerData),
-
-export const getMyProfile = async () => {
-  const token = getAuthToken();
-
-  if (!token) {
-    throw new Error("Please log in to load your profile.");
-  }
-
-  const response = await fetch(`${API_BASE_URL}/profile/me`, {
-    method: "GET",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
   });
 
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || "Failed to create speaker."
-    );
+    throw new Error(data.detail || 'Failed to create speaker.');
   }
 
   return data;
@@ -1309,31 +1163,26 @@ export const updateSpeaker = async (speakerId, speakerData) => {
   const token = getAuthToken();
 
   if (!token) {
-    throw new Error("Please login first.");
+    throw new Error('Please login first.');
   }
 
   if (!speakerId) {
-    throw new Error("Speaker ID is required.");
+    throw new Error('Speaker ID is required.');
   }
 
-  const response = await fetch(
-    `${SPEAKER_API}/${speakerId}`,
-    {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(speakerData),
-    }
-  );
+  const response = await fetch(`${SPEAKER_API}/${speakerId}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(speakerData),
+  });
 
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || "Failed to update speaker."
-    );
+    throw new Error(data.detail || 'Failed to update speaker.');
   }
 
   return data;
@@ -1343,40 +1192,33 @@ export const deleteSpeaker = async (speakerId) => {
   const token = getAuthToken();
 
   if (!token) {
-    throw new Error("Please login first.");
+    throw new Error('Please login first.');
   }
 
   if (!speakerId) {
-    throw new Error("Speaker ID is required.");
+    throw new Error('Speaker ID is required.');
   }
 
-  const response = await fetch(
-    `${SPEAKER_API}/${speakerId}`,
-    {
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    }
-  );
+  const response = await fetch(`${SPEAKER_API}/${speakerId}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
 
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || "Failed to delete speaker."
-      data.detail || "Unable to load attendee profile."
-    );
+    throw new Error(data.detail || 'Failed to delete speaker.');
   }
 
   return data;
 };
 
+// ============================================================
+// SESSION SPEAKERS
+// ============================================================
 
-
-/**
- * Get speakers assigned to an event session
- */
 export const getSessionSpeakers = async (sessionId) => {
   const token = getAuthToken();
 
@@ -1397,22 +1239,13 @@ export const getSessionSpeakers = async (sessionId) => {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || 'Failed to fetch session speakers.'
-    );
+    throw new Error(data.detail || 'Failed to fetch session speakers.');
   }
 
   return data;
 };
 
-
-/**
- * Save speakers assigned to an event session
- */
-export const saveSessionSpeakers = async (
-  sessionId,
-  speakers
-) => {
+export const saveSessionSpeakers = async (sessionId, speakers) => {
   const token = getAuthToken();
 
   if (!token) {
@@ -1432,43 +1265,17 @@ export const saveSessionSpeakers = async (
       }),
     }
   );
-export const updateMyProfile = async (profile) => {
-  const token = getAuthToken();
-
-  if (!token) {
-    throw new Error("Please log in to update your profile.");
-  }
-
-  const response = await fetch(`${API_BASE_URL}/profile/me`, {
-    method: "PUT",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      full_name: profile.full_name,
-      email: profile.email,
-      phone: profile.phone || null,
-    }),
-  });
 
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || 'Failed to save session speakers.'
-      data.detail || "Unable to update attendee profile."
-    );
+    throw new Error(data.detail || 'Failed to save session speakers.');
   }
 
   return data;
 };
 
-
-export const deleteSessionSpeaker = async (
-  sessionId,
-  speakerId
-) => {
+export const deleteSessionSpeaker = async (sessionId, speakerId) => {
   const token = getAuthToken();
 
   if (!token) {
@@ -1488,10 +1295,66 @@ export const deleteSessionSpeaker = async (
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      data.detail || 'Failed to remove speaker from session.'
-    );
+    throw new Error(data.detail || 'Failed to remove speaker from session.');
   }
 
   return data;
 };
+
+// ============================================================
+// ATTENDEE PROFILE
+// ============================================================
+
+export const getMyProfile = async () => {
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error('Please log in to load your profile.');
+  }
+
+  const response = await fetch(`${API_BASE_URL}/profile/me`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail || 'Unable to load attendee profile.');
+  }
+
+  return data;
+};
+
+export const updateMyProfile = async (profile) => {
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error('Please log in to update your profile.');
+  }
+
+  const response = await fetch(`${API_BASE_URL}/profile/me`, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      full_name: profile.full_name,
+      email: profile.email,
+      phone: profile.phone || null,
+    }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail || 'Unable to update attendee profile.');
+  }
+
+  return data;
+};
+

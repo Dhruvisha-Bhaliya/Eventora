@@ -1,5 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
-
+import React, { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   Clock,
@@ -10,264 +9,118 @@ import {
   X,
   ListOrdered,
   Tag,
+  Users,
 } from 'lucide-react';
-
 import {
-    getAdminEvents,
-    getEventSessions,
-    createEventSession,
-    updateEventSession,
-    deleteEventSession,
-    getSpeakers,
-    getSessionSpeakers,
-    saveSessionSpeakers,
-    deleteSessionSpeaker,
   getAdminEvents,
   getEventSessions,
   createEventSession,
   updateEventSession,
   deleteEventSession,
+  getSpeakers,
+  getSessionSpeakers,
+  saveSessionSpeakers,
 } from '../../../services/api';
-
 import '../../../styles/admin/EventSessions.css';
 
-/* ============================================================
-   DATE / TIME HELPERS (all display times are 12-hour)
-============================================================ */
+const EMPTY_FORM = {
+  session_name: '',
+  description: '',
+  start_datetime: '',
+  end_datetime: '',
+  display_order: 1,
+};
 
-const EventSessions = () => {
-
-    // ============================================================
-    // STATE
-    // ============================================================
-
-    const [events, setEvents] = useState([]);
-    const [selectedEventId, setSelectedEventId] = useState('');
-    const [sessions, setSessions] = useState([]);
-
-    const emptyForm = {
-        session_name: '',
-        description: '',
-        start_datetime: '',
-        end_datetime: '',
-        display_order: 1,
-    };
-
-    const [formData, setFormData] = useState(emptyForm);
-    const [editingSessionId, setEditingSessionId] = useState(null);
-
-    const [loadingEvents, setLoadingEvents] = useState(true);
-    const [loadingSessions, setLoadingSessions] = useState(false);
-    const [saving, setSaving] = useState(false);
-
-    const [message, setMessage] = useState('');
-    const [error, setError] = useState('');
-
-
-    const [availableSpeakers, setAvailableSpeakers] = useState([]);
-    const [sessionSpeakers, setSessionSpeakers] = useState([]);
-    const [loadingSpeakers, setLoadingSpeakers] = useState(false);
-
-
-    // ============================================================
-    // LOAD EVENTS
-    // ============================================================
-
-    
-    useEffect(() => {
-        loadEvents();
-        loadAvailableSpeakers();
-    }, []);
-
-    const loadAvailableSpeakers = async () => {
-        try {
-            setLoadingSpeakers(true);
-
-            const data = await getSpeakers();
-
-            // Supports either an array or { speakers: [...] }
-            const speakerList = Array.isArray(data)
-                ? data
-                : Array.isArray(data?.speakers)
-                    ? data.speakers
-                    : [];
-
-            setAvailableSpeakers(speakerList);
-        } catch (err) {
-            setError(
-                err.message || 'Failed to load speakers.'
-            );
-        } finally {
-            setLoadingSpeakers(false);
-        }
-    };
-
-
-    const loadEvents = async () => {
-
-        try {
-
-            setLoadingEvents(true);
-            setError('');
-
-            const data = await getAdminEvents();
-
-            setEvents(
-                Array.isArray(data)
-                    ? data
-                    : []
-            );
-
-        } catch (err) {
-
-            setError(
-                err.message || 'Failed to load events.'
-            );
-
-        } finally {
-
-            setLoadingEvents(false);
-
-        }
-    };
-
-
-    // ============================================================
-    // SELECTED EVENT
-    // ============================================================
-
-    const selectedEvent = events.find(
-        (event) =>
-            String(event.event_id) ===
-            String(selectedEventId)
-    );
-
-const pad = (n) => String(n).padStart(2, '0');
+const SPEAKER_ROLES = ['SPEAKER', 'HOST', 'MENTOR', 'JUDGE', 'PANELIST', 'GUEST'];
+const pad = (value) => String(value).padStart(2, '0');
 
 const toMs = (value) => {
   if (!value) return null;
-  const t = new Date(value).getTime();
-  return Number.isNaN(t) ? null : t;
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? null : time;
 };
 
-// Value for <input type="datetime-local">
-const toInputValue = (ms) => {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-
-const formatTime12 = (value) => {
-  const t = toMs(value);
-  if (t === null) return '-';
-  return new Date(t).toLocaleTimeString('en-IN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-  });
+const toInputValue = (value) => {
+  const time = typeof value === 'number' ? value : toMs(value);
+  if (time === null) return '';
+  const date = new Date(time);
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
 const formatDateShort = (value) => {
-  const t = toMs(value);
-  if (t === null) return '-';
-  return new Date(t).toLocaleDateString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
+  const time = toMs(value);
+  return time === null
+    ? '-'
+    : new Date(time).toLocaleDateString('en-IN', {
+        day: '2-digit', month: 'short', year: 'numeric',
+      });
+};
+
+const formatTime12 = (value) => {
+  const time = toMs(value);
+  return time === null
+    ? '-'
+    : new Date(time).toLocaleTimeString('en-IN', {
+        hour: '2-digit', minute: '2-digit', hour12: true,
+      });
 };
 
 const formatDateTime12 = (value) =>
   toMs(value) === null ? '-' : `${formatDateShort(value)}, ${formatTime12(value)}`;
 
-const formatDayHeading = (ms) =>
-  new Date(ms).toLocaleDateString('en-IN', {
-    weekday: 'long',
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-  });
+const isSameDay = (first, second) =>
+  new Date(first).toDateString() === new Date(second).toDateString();
 
-const isSameDay = (a, b) =>
-  new Date(a).toDateString() === new Date(b).toDateString();
-
-// "15 Nov 2026, 09:00 am - 07:00 pm"  or  "15 Nov 2026, 09:00 am - 16 Nov 2026, 02:00 pm"
 const formatRange = (start, end) => {
-  const s = toMs(start);
-  const e = toMs(end);
-  if (s === null || e === null) return '-';
-  return isSameDay(s, e)
-    ? `${formatDateShort(s)}, ${formatTime12(s)} - ${formatTime12(e)}`
-    : `${formatDateTime12(s)} - ${formatDateTime12(e)}`;
+  const startMs = toMs(start);
+  const endMs = toMs(end);
+  if (startMs === null || endMs === null) return '-';
+  return isSameDay(startMs, endMs)
+    ? `${formatDateShort(startMs)}, ${formatTime12(startMs)} - ${formatTime12(endMs)}`
+    : `${formatDateTime12(startMs)} - ${formatDateTime12(endMs)}`;
 };
 
-        setFormData(emptyForm);
-        setEditingSessionId(null);
-        setSessionSpeakers([]);
-/* ============================================================
-   PAGE
+const formatDayHeading = (time) =>
+  new Date(time).toLocaleDateString('en-IN', {
+    weekday: 'long', day: '2-digit', month: 'long', year: 'numeric',
+  });
 
-const EventSessions = () => {
-  const emptyForm = {
-    session_name: '',
-    description: '',
-    start_datetime: '',
-    end_datetime: '',
-    display_order: 1,
-  };
+const unwrapList = (data, key) => {
+  if (Array.isArray(data)) return data;
+  if (key && Array.isArray(data?.[key])) return data[key];
+  return [];
+};
 
+export default function EventSessions() {
   const [events, setEvents] = useState([]);
   const [selectedEventId, setSelectedEventId] = useState('');
   const [sessions, setSessions] = useState([]);
-
-  const [formData, setFormData] = useState(emptyForm);
+  const [availableSpeakers, setAvailableSpeakers] = useState([]);
+  const [sessionSpeakers, setSessionSpeakers] = useState([]);
+  const [formData, setFormData] = useState(EMPTY_FORM);
   const [editingSessionId, setEditingSessionId] = useState(null);
-
   const [loadingEvents, setLoadingEvents] = useState(true);
   const [loadingSessions, setLoadingSessions] = useState(false);
+  const [loadingSpeakers, setLoadingSpeakers] = useState(false);
   const [saving, setSaving] = useState(false);
-
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
-  /* ---------- Load events ---------- */
-
-  useEffect(() => {
-    (async () => {
-      try {
-        setLoadingEvents(true);
-        setError('');
-        const data = await getAdminEvents();
-        setEvents(Array.isArray(data) ? data : []);
-      } catch (err) {
-        setError(err.message || 'Failed to load events.');
-      } finally {
-        setLoadingEvents(false);
-      }
-    })();
-  }, []);
-
   const selectedEvent = events.find(
-    (event) => String(event.event_id) === String(selectedEventId)
+    (event) => String(event.event_id) === String(selectedEventId),
   );
 
-  /* ---------- Sorted sessions, grouped by day ---------- */
-
-  const sortedSessions = useMemo(
-    () =>
-      [...sessions].sort(
-        (a, b) =>
-          (toMs(a.start_datetime) ?? 0) - (toMs(b.start_datetime) ?? 0) ||
-          Number(a.display_order) - Number(b.display_order)
-      ),
-    [sessions]
-  );
+  const sortedSessions = useMemo(() => [...sessions].sort((a, b) => {
+    const timeDifference = (toMs(a.start_datetime) ?? 0) - (toMs(b.start_datetime) ?? 0);
+    return timeDifference || Number(a.display_order) - Number(b.display_order);
+  }), [sessions]);
 
   const dayGroups = useMemo(() => {
     const groups = [];
     sortedSessions.forEach((session) => {
       const start = toMs(session.start_datetime);
       const key = start === null ? 'unknown' : new Date(start).toDateString();
-      let group = groups.find((g) => g.key === key);
+      let group = groups.find((item) => item.key === key);
       if (!group) {
         group = { key, ms: start, items: [] };
         groups.push(group);
@@ -277,108 +130,71 @@ const EventSessions = () => {
     return groups;
   }, [sortedSessions]);
 
-  /* ---------- Smart defaults for a new session ----------
-     - order = highest existing order + 1 (no more "order already used")
-     - start = end of the last session (or the event start)
-     - end   = start + 1 hour, never past the event end
-  ------------------------------------------------------------ */
-
   const buildSuggestion = (event, list) => {
-    const nextOrder =
-      list.reduce((max, s) => Math.max(max, Number(s.display_order) || 0), 0) + 1;
-
+    const nextOrder = list.reduce(
+      (max, item) => Math.max(max, Number(item.display_order) || 0), 0,
+    ) + 1;
     const eventStart = toMs(event?.start_datetime);
     const eventEnd = toMs(event?.end_datetime);
-
-    if (eventStart === null) {
-      return { ...emptyForm, display_order: nextOrder };
-    }
+    if (eventStart === null) return { ...EMPTY_FORM, display_order: nextOrder };
 
     const lastEnd = list.reduce(
-      (max, s) => Math.max(max, toMs(s.end_datetime) ?? 0),
-      0
+      (max, item) => Math.max(max, toMs(item.end_datetime) ?? 0), 0,
     );
-
     let start = lastEnd > eventStart ? lastEnd : eventStart;
     if (eventEnd !== null && start >= eventEnd) start = eventStart;
-
     let end = start + 60 * 60 * 1000;
     if (eventEnd !== null && end > eventEnd) end = eventEnd;
 
     return {
-      ...emptyForm,
+      ...EMPTY_FORM,
       start_datetime: toInputValue(start),
       end_datetime: toInputValue(end),
       display_order: nextOrder,
     };
   };
 
-  /* ---------- Load sessions ---------- */
+  const loadEvents = async () => {
+    try {
+      setLoadingEvents(true);
+      setError('');
+      const data = await getAdminEvents();
+      setEvents(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setError(err.message || 'Failed to load events.');
+    } finally {
+      setLoadingEvents(false);
+    }
+  };
 
-    const handleSpeakerToggle = (speakerId, checked) => {
-        const id = Number(speakerId);
+  const loadAvailableSpeakers = async () => {
+    try {
+      setLoadingSpeakers(true);
+      const data = await getSpeakers();
+      setAvailableSpeakers(unwrapList(data, 'speakers'));
+    } catch (err) {
+      setError(err.message || 'Failed to load speakers.');
+    } finally {
+      setLoadingSpeakers(false);
+    }
+  };
 
-        setSessionSpeakers((previous) => {
-            if (checked) {
-                if (
-                    previous.some(
-                        (speaker) => speaker.speaker_id === id
-                    )
-                ) {
-                    return previous;
-                }
-
-                return [
-                    ...previous,
-                    {
-                        speaker_id: id,
-                        speaker_role: 'SPEAKER',
-                        display_order: previous.length + 1,
-                    },
-                ];
-            }
-
-            return previous
-                .filter((speaker) => speaker.speaker_id !== id)
-                .map((speaker, index) => ({
-                    ...speaker,
-                    display_order: index + 1,
-                }));
-        });
-    };
-
-    const handleSpeakerRoleChange = (speakerId, role) => {
-        setSessionSpeakers((previous) =>
-            previous.map((speaker) =>
-                speaker.speaker_id === Number(speakerId)
-                    ? { ...speaker, speaker_role: role }
-                    : speaker
-            )
-        );
-    };
-
-    // ============================================================
-    // SUBMIT
-    // ============================================================
-
-    const handleSubmit = async (e) => {
-
-        e.preventDefault();
-
-  const loadSessions = async (eventId, { keepMessages = false } = {}) => {
+  const loadSessions = async (eventId, keepMessages = false) => {
+    if (!eventId) {
+      setSessions([]);
+      setFormData(EMPTY_FORM);
+      return;
+    }
     try {
       setLoadingSessions(true);
       if (!keepMessages) {
         setError('');
         setMessage('');
       }
-
       const data = await getEventSessions(eventId);
       const list = Array.isArray(data) ? data : [];
-
       setSessions(list);
-
-      const event = events.find((e) => String(e.event_id) === String(eventId));
+      const event = events.find((item) => String(item.event_id) === String(eventId));
       setFormData(buildSuggestion(event, list));
     } catch (err) {
       setError(err.message || 'Failed to load event sessions.');
@@ -389,32 +205,63 @@ const EventSessions = () => {
   };
 
   useEffect(() => {
+    loadEvents();
+    loadAvailableSpeakers();
+  }, []);
+
+  useEffect(() => {
     if (!selectedEventId) {
       setSessions([]);
-      setFormData(emptyForm);
+      setFormData(EMPTY_FORM);
       setEditingSessionId(null);
+      setSessionSpeakers([]);
       return;
     }
     loadSessions(selectedEventId);
+    // loadSessions intentionally runs when the selected event changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedEventId]);
+  }, [selectedEventId, events]);
 
-  /* ---------- Handlers ---------- */
-
-  const handleEventChange = (e) => {
-    setSelectedEventId(e.target.value);
+  const handleEventChange = (event) => {
+    setSelectedEventId(event.target.value);
     setEditingSessionId(null);
+    setSessionSpeakers([]);
     setMessage('');
     setError('');
   };
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setFormData((previous) => ({ ...previous, [name]: value }));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSpeakerToggle = (speakerId, checked) => {
+    const id = Number(speakerId);
+    setSessionSpeakers((previous) => {
+      if (checked) {
+        if (previous.some((item) => Number(item.speaker_id) === id)) return previous;
+        return [...previous, {
+          speaker_id: id,
+          speaker_role: 'SPEAKER',
+          display_order: previous.length + 1,
+        }];
+      }
+      return previous
+        .filter((item) => Number(item.speaker_id) !== id)
+        .map((item, index) => ({ ...item, display_order: index + 1 }));
+    });
+  };
+
+  const handleSpeakerRoleChange = (speakerId, role) => {
+    setSessionSpeakers((previous) => previous.map((item) => (
+      Number(item.speaker_id) === Number(speakerId)
+        ? { ...item, speaker_role: role }
+        : item
+    )));
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     setError('');
     setMessage('');
 
@@ -422,12 +269,10 @@ const EventSessions = () => {
       setError('Please select an event first.');
       return;
     }
-
     if (!formData.session_name.trim()) {
       setError('Please enter a session name.');
       return;
     }
-
     if (!formData.start_datetime || !formData.end_datetime) {
       setError('Please select start and end date and time.');
       return;
@@ -435,12 +280,10 @@ const EventSessions = () => {
 
     const start = new Date(formData.start_datetime);
     const end = new Date(formData.end_datetime);
-
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
       setError('Please enter valid start and end date and time.');
       return;
     }
-
     if (end <= start) {
       setError('End time must be after the start time.');
       return;
@@ -448,441 +291,48 @@ const EventSessions = () => {
 
     const eventStart = toMs(selectedEvent.start_datetime);
     const eventEnd = toMs(selectedEvent.end_datetime);
-
     if (eventStart === null || eventEnd === null) {
       setError('The selected event has an invalid start or end date and time.');
       return;
     }
-
     if (start.getTime() < eventStart || end.getTime() > eventEnd) {
-      setError(
-        `A session must stay within the event time: ${formatRange(
-          selectedEvent.start_datetime,
-          selectedEvent.end_datetime
-        )}.`
-      );
+      setError(`A session must stay within the event time: ${formatRange(
+        selectedEvent.start_datetime, selectedEvent.end_datetime,
+      )}.`);
       return;
     }
 
     const displayOrder = Number(formData.display_order);
-
     if (!Number.isInteger(displayOrder) || displayOrder < 1) {
       setError('Display order must be a positive whole number.');
       return;
     }
 
-    const others = sessions.filter((s) => s.session_id !== editingSessionId);
-
+    const others = sessions.filter(
+      (item) => Number(item.session_id) !== Number(editingSessionId),
+    );
     const orderClash = others.find(
-      (s) => Number(s.display_order) === displayOrder
+      (item) => Number(item.display_order) === displayOrder,
     );
-
     if (orderClash) {
-      const nextOrder =
-        others.reduce((max, s) => Math.max(max, Number(s.display_order) || 0), 0) + 1;
-
-      setError(
-        `Display order ${displayOrder} is already used by "${orderClash.session_name}". Use ${nextOrder} (the next free number). Having several sessions on the same day is fine.`
-      );
+      const nextOrder = others.reduce(
+        (max, item) => Math.max(max, Number(item.display_order) || 0), 0,
+      ) + 1;
+      setError(`Display order ${displayOrder} is already used by "${orderClash.session_name}". Try ${nextOrder}.`);
       return;
     }
 
-    // Sessions may run in parallel, so an overlap only asks for confirmation.
-    const overlap = others.find(
-      (s) =>
-        (toMs(s.start_datetime) ?? 0) < end.getTime() &&
-        (toMs(s.end_datetime) ?? 0) > start.getTime()
-    );
-
-        // --------------------------------------------------------
-        // EVENT
-        // --------------------------------------------------------
-
-        if (!selectedEventId) {
-
-            setError('Please select an event first.');
-
-            return;
-        }
-
-
-        // --------------------------------------------------------
-        // SESSION NAME
-        // --------------------------------------------------------
-
-        if (!formData.session_name.trim()) {
-
-            setError('Please enter a session name.');
-
-            return;
-        }
-
-
-        // --------------------------------------------------------
-        // START
-        // --------------------------------------------------------
-
-        if (!formData.start_datetime) {
-
-            setError(
-                'Please select start date and time.'
-            );
-
-            return;
-        }
-
-
-        // --------------------------------------------------------
-        // END
-        // --------------------------------------------------------
-
-        if (!formData.end_datetime) {
-
-            setError(
-                'Please select end date and time.'
-            );
-
-            return;
-        }
-
-
-        const sessionStart = new Date(
-            formData.start_datetime
-        );
-
-        const sessionEnd = new Date(
-            formData.end_datetime
-        );
-
-
-        // --------------------------------------------------------
-        // VALID DATE
-        // --------------------------------------------------------
-
-        if (
-            Number.isNaN(sessionStart.getTime()) ||
-            Number.isNaN(sessionEnd.getTime())
-        ) {
-
-            setError(
-                'Please enter valid start and end date/time.'
-            );
-
-            return;
-        }
-
-
-        // --------------------------------------------------------
-        // END > START
-        // --------------------------------------------------------
-
-        if (sessionEnd <= sessionStart) {
-
-            setError(
-                'End date and time must be after start date and time.'
-            );
-
-            return;
-        }
-
-
-        // --------------------------------------------------------
-        // EVENT DATE VALIDATION
-        // --------------------------------------------------------
-
-        if (!selectedEvent) {
-
-            setError(
-                'Selected event could not be found.'
-            );
-
-            return;
-        }
-
-
-        const eventStart = new Date(
-            selectedEvent.start_datetime
-        );
-
-        const eventEnd = new Date(
-            selectedEvent.end_datetime
-        );
-
-
-        if (
-            Number.isNaN(eventStart.getTime()) ||
-            Number.isNaN(eventEnd.getTime())
-        ) {
-
-            setError(
-                'Selected event has invalid start or end date/time.'
-            );
-
-            return;
-        }
-
-
-        // --------------------------------------------------------
-        // SESSION WITHIN EVENT
-        // --------------------------------------------------------
-
-        if (sessionStart < eventStart) {
-
-            setError(
-                `Session cannot start before the event starts. Event starts on ${formatDateTime(
-                    selectedEvent.start_datetime
-                )}.`
-            );
-
-            return;
-        }
-
-
-        if (sessionEnd > eventEnd) {
-
-            setError(
-                `Session cannot end after the event ends. Event ends on ${formatDateTime(
-                    selectedEvent.end_datetime
-                )}.`
-            );
-
-            return;
-        }
-
-
-        // --------------------------------------------------------
-        // DISPLAY ORDER
-        // --------------------------------------------------------
-
-        const displayOrder =
-            Number(formData.display_order);
-
-        if (
-            !Number.isInteger(displayOrder) ||
-            displayOrder < 1
-        ) {
-
-            setError(
-                'Display order must be a positive number.'
-            );
-
-            return;
-        }
-
-
-        // ========================================================
-        // SAVE
-        // ========================================================
-
-        try {
-            setSaving(true);
-
-            const sessionData = {
-                session_name: formData.session_name.trim(),
-                description: formData.description.trim(),
-                start_datetime: sessionStart.toISOString(),
-                end_datetime: sessionEnd.toISOString(),
-                display_order: displayOrder,
-            };
-
-            let savedSessionId;
-
-            if (editingSessionId) {
-                const result = await updateEventSession(
-                    editingSessionId,
-                    sessionData
-                );
-
-                savedSessionId =
-                    result?.session?.session_id ??
-                    result?.session_id ??
-                    editingSessionId;
-            } else {
-                const result = await createEventSession({
-                    event_id: Number(selectedEventId),
-                    ...sessionData,
-                });
-
-                savedSessionId =
-                    result?.session?.session_id ??
-                    result?.session_id;
-
-                if (!savedSessionId) {
-                    throw new Error(
-                        'Session was created, but its ID was not returned. Please reload before assigning speakers.'
-                    );
-                }
-            }
-
-            // Save selected speakers for this session.
-            // An empty array removes all current assignments.
-            await saveSessionSpeakers(
-                savedSessionId,
-                sessionSpeakers.map((speaker, index) => ({
-                    speaker_id: Number(speaker.speaker_id),
-                    speaker_role: speaker.speaker_role,
-                    display_order: index + 1,
-                }))
-            );
-
-            setMessage(
-                editingSessionId
-                    ? 'Session and speakers updated successfully.'
-                    : 'Session and speakers created successfully.'
-            );
-
-            setFormData(emptyForm);
-            setSessionSpeakers([]);
-            setEditingSessionId(null);
-
-            await loadSessions(selectedEventId);
-        } catch (err) {
-            setError(
-                err.message || 'Failed to save session and speakers.'
-            );
-        } finally {
-            setSaving(false);
-        }
-    };
-
-
-    // ============================================================
-    // EDIT
-    // ============================================================
-
-    
-    const handleEdit = async (session) => {
-        setEditingSessionId(session.session_id);
-
-        setFormData({
-            session_name: session.session_name || '',
-            description: session.description || '',
-            start_datetime: formatDateTimeForInput(
-                session.start_datetime
-            ),
-            end_datetime: formatDateTimeForInput(
-                session.end_datetime
-            ),
-            display_order: session.display_order || 1,
-        });
-
-        setSessionSpeakers([]);
-        setMessage('');
-        setError('');
-
-        window.scrollTo({
-            top: 0,
-            behavior: 'smooth',
-        });
-
-        try {
-            const data = await getSessionSpeakers(
-                session.session_id
-            );
-
-            const assignedSpeakers = Array.isArray(data)
-                ? data
-                : Array.isArray(data?.speakers)
-                    ? data.speakers
-                    : [];
-
-            setSessionSpeakers(
-                assignedSpeakers.map((speaker, index) => ({
-                    speaker_id: Number(speaker.speaker_id),
-                    speaker_role:
-                        speaker.speaker_role || 'SPEAKER',
-                    display_order:
-                        speaker.display_order || index + 1,
-                }))
-            );
-        } catch (err) {
-            setError(
-                err.message ||
-                'Failed to load speakers assigned to this session.'
-            );
-        }
-    };
-
-
-    // ============================================================
-    // CANCEL EDIT
-    // ============================================================
-
-    const handleCancelEdit = () => {
-
-        setEditingSessionId(null);
-
-        setFormData(emptyForm);
-        setSessionSpeakers([]);
-
-        setMessage('');
-        setError('');
-    };
-
-
-    // ============================================================
-    // DELETE
-    // ============================================================
-
-    const handleDelete = async (sessionId) => {
-
-        const confirmed = window.confirm(
-            'Are you sure you want to delete this session?'
-        );
-
-        if (!confirmed) {
-            return;
-        }
-
-        try {
-
-            setError('');
-            setMessage('');
-
-            await deleteEventSession(sessionId);
-
-            setMessage(
-                'Event session deleted successfully.'
-            );
-
-            await loadSessions(selectedEventId);
-
-        } catch (err) {
-
-            setError(
-                err.message ||
-                'Failed to delete event session.'
-            );
-        }
-    };
-
-
-    // ============================================================
-    // RENDER
-    // ============================================================
-
-    return (
-
-        <div className="event-sessions-page">
-
-            {/* ====================================================
-                HEADER
-            ===================================================== */}
-    if (
-      overlap &&
-      !window.confirm(
-        `This session overlaps with "${overlap.session_name}" (${formatRange(
-          overlap.start_datetime,
-          overlap.end_datetime
-        )}). Save it anyway?`
-      )
-    ) {
-      return;
-    }
+    const overlap = others.find((item) =>
+      (toMs(item.start_datetime) ?? 0) < end.getTime()
+      && (toMs(item.end_datetime) ?? 0) > start.getTime());
+    if (overlap && !window.confirm(
+      `This session overlaps with "${overlap.session_name}" (${formatRange(
+        overlap.start_datetime, overlap.end_datetime,
+      )}). Save it anyway?`,
+    )) return;
 
     try {
       setSaving(true);
-
       const sessionData = {
         session_name: formData.session_name.trim(),
         description: formData.description.trim(),
@@ -891,50 +341,71 @@ const EventSessions = () => {
         display_order: displayOrder,
       };
 
+      let savedSessionId;
       if (editingSessionId) {
-        await updateEventSession(editingSessionId, sessionData);
+        const result = await updateEventSession(editingSessionId, sessionData);
+        savedSessionId = result?.session?.session_id ?? result?.session_id ?? editingSessionId;
       } else {
-        await createEventSession({
+        const result = await createEventSession({
           event_id: Number(selectedEventId),
           ...sessionData,
         });
+        savedSessionId = result?.session?.session_id ?? result?.session_id;
+      }
+      if (!savedSessionId) {
+        throw new Error('Session was saved but its ID was not returned. Reload and assign speakers again.');
       }
 
-      setEditingSessionId(null);
-      await loadSessions(selectedEventId, { keepMessages: true });
+      const assignments = sessionSpeakers.map((item, index) => ({
+        speaker_id: Number(item.speaker_id),
+        speaker_role: item.speaker_role,
+        display_order: index + 1,
+      }));
+      await saveSessionSpeakers(savedSessionId, assignments);
 
-      setMessage(
-        editingSessionId
-          ? 'Event session updated successfully.'
-          : 'Event session created successfully.'
-      );
+      setMessage(editingSessionId
+        ? 'Session and speaker assignments updated successfully.'
+        : 'Session and speaker assignments created successfully.');
+      setEditingSessionId(null);
+      setSessionSpeakers([]);
+      await loadSessions(selectedEventId, true);
     } catch (err) {
-      setError(err.message || 'Failed to save event session.');
+      setError(err.message || 'Failed to save session and speaker assignments.');
     } finally {
       setSaving(false);
     }
   };
 
-  const handleEdit = (session) => {
+  const handleEdit = async (session) => {
     setEditingSessionId(session.session_id);
-
     setFormData({
       session_name: session.session_name || '',
       description: session.description || '',
-      start_datetime:
-        toMs(session.start_datetime) === null ? '' : toInputValue(toMs(session.start_datetime)),
-      end_datetime:
-        toMs(session.end_datetime) === null ? '' : toInputValue(toMs(session.end_datetime)),
+      start_datetime: toInputValue(session.start_datetime),
+      end_datetime: toInputValue(session.end_datetime),
       display_order: session.display_order || 1,
     });
-
+    setSessionSpeakers([]);
     setMessage('');
     setError('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    try {
+      const data = await getSessionSpeakers(session.session_id);
+      const assignments = unwrapList(data, 'speakers');
+      setSessionSpeakers(assignments.map((speaker, index) => ({
+        speaker_id: Number(speaker.speaker_id),
+        speaker_role: speaker.speaker_role || 'SPEAKER',
+        display_order: speaker.display_order || index + 1,
+      })));
+    } catch (err) {
+      setError(err.message || 'Failed to load speakers assigned to this session.');
+    }
   };
 
   const handleCancelEdit = () => {
     setEditingSessionId(null);
+    setSessionSpeakers([]);
     setFormData(buildSuggestion(selectedEvent, sessions));
     setMessage('');
     setError('');
@@ -942,53 +413,38 @@ const EventSessions = () => {
 
   const handleDelete = async (sessionId) => {
     if (!window.confirm('Are you sure you want to delete this session?')) return;
-
     try {
       setError('');
       setMessage('');
       await deleteEventSession(sessionId);
-      await loadSessions(selectedEventId, { keepMessages: true });
       setMessage('Event session deleted successfully.');
+      if (Number(editingSessionId) === Number(sessionId)) {
+        setEditingSessionId(null);
+        setSessionSpeakers([]);
+      }
+      await loadSessions(selectedEventId, true);
     } catch (err) {
       setError(err.message || 'Failed to delete event session.');
     }
   };
-
-  /* ============================================================
-     RENDER
-  ============================================================ */
 
   return (
     <div className="event-sessions-page">
       <div className="event-sessions-header">
         <div>
           <h1>Event Sessions</h1>
-          <p>Manage functions, sessions and schedules for your events.</p>
+          <p>Manage functions, sessions, schedules, and assigned speakers.</p>
         </div>
       </div>
 
       <div className="event-session-selector-card">
-        <div className="selector-icon">
-          <Calendar size={20} />
-        </div>
-
+        <div className="selector-icon"><Calendar size={20} /></div>
         <div className="selector-content">
           <label htmlFor="event-select">Select Event</label>
-
-          <select
-            id="event-select"
-            value={selectedEventId}
-            onChange={handleEventChange}
-            disabled={loadingEvents}
-          >
-            <option value="">
-              {loadingEvents ? 'Loading events...' : 'Select an event'}
-            </option>
-
-            {events.map((event) => (
-              <option key={event.event_id} value={event.event_id}>
-                {event.title}
-              </option>
+          <select id="event-select" value={selectedEventId} onChange={handleEventChange} disabled={loadingEvents}>
+            <option value="">{loadingEvents ? 'Loading events...' : 'Select an event'}</option>
+            {events.map((eventItem) => (
+              <option key={eventItem.event_id} value={eventItem.event_id}>{eventItem.title}</option>
             ))}
           </select>
         </div>
@@ -1007,798 +463,143 @@ const EventSessions = () => {
 
       {selectedEventId && selectedEvent && (
         <>
-          {/* ---------- Selected event ---------- */}
-
           <div className="selected-event-card">
             <div className="selected-event-title">
               <span>Selected Event</span>
               <h2>{selectedEvent.title}</h2>
             </div>
-
             <div className="event-time-strip">
               <Clock size={17} />
-              <div>
-                <span>Event timing</span>
-                <strong>
-                  {formatRange(selectedEvent.start_datetime, selectedEvent.end_datetime)}
-                </strong>
-              </div>
+              <div><span>Event timing</span><strong>{formatRange(selectedEvent.start_datetime, selectedEvent.end_datetime)}</strong></div>
             </div>
-
             <div className="selected-event-details">
-              <div className="event-detail">
-                <Tag size={17} />
-                <div>
-                  <span>Category</span>
-                  <strong>
-                    {selectedEvent.category_name ||
-                      selectedEvent.category?.name ||
-                      'Not specified'}
-                  </strong>
-                </div>
-              </div>
-
-              <div className="event-detail">
-                <Calendar size={17} />
-                <div>
-                  <span>Type</span>
-                  <strong>{selectedEvent.event_type || 'Not specified'}</strong>
-                </div>
-              </div>
-
-              <div className="event-detail">
-                <MapPin size={17} />
-                <div>
-                  <span>Venue</span>
-                  <strong>{selectedEvent.venue_name || 'Not specified'}</strong>
-                </div>
-              </div>
-
-              <div className="event-detail">
-                <MapPin size={17} />
-                <div>
-                  <span>Address</span>
-                  <strong>{selectedEvent.address || 'Not specified'}</strong>
-                </div>
-              </div>
+              <div className="event-detail"><Tag size={17} /><div><span>Category</span><strong>{selectedEvent.category_name || selectedEvent.category?.name || 'Not specified'}</strong></div></div>
+              <div className="event-detail"><Calendar size={17} /><div><span>Type</span><strong>{selectedEvent.event_type || 'Not specified'}</strong></div></div>
+              <div className="event-detail"><MapPin size={17} /><div><span>Venue</span><strong>{selectedEvent.venue_name || 'Not specified'}</strong></div></div>
+              <div className="event-detail"><MapPin size={17} /><div><span>Address</span><strong>{selectedEvent.venue_address || selectedEvent.address || 'Not specified'}</strong></div></div>
             </div>
           </div>
-
-          {/* ---------- Form ---------- */}
 
           <div className="event-session-form-card">
             <div className="form-card-header">
               <div>
                 <h2>{editingSessionId ? 'Edit Session' : 'Add Session'}</h2>
-                <p>
-                  You can add many sessions on the same day. Each one only needs
-                  its own time slot.
-                </p>
+                <p>You can schedule multiple sessions and assign people to each session.</p>
               </div>
-
-              {editingSessionId && (
-                <button
-                  type="button"
-                  className="cancel-edit-btn"
-                  onClick={handleCancelEdit}
-                >
-                  <X size={15} />
-                  Cancel Edit
-                </button>
-              )}
+              {editingSessionId && <button type="button" className="cancel-edit-btn" onClick={handleCancelEdit}><X size={15} />Cancel Edit</button>}
             </div>
 
             <form onSubmit={handleSubmit} className="event-session-form">
               <div className="form-group session-name-field">
-                <label>
-                  Session Name<span>*</span>
-                </label>
-                <input
-                  type="text"
-                  name="session_name"
-                  value={formData.session_name}
-                  onChange={handleChange}
-                  placeholder="e.g. Haldi Ceremony"
-                  maxLength={150}
-                  required
-                />
+                <label>Session Name<span>*</span></label>
+                <input type="text" name="session_name" value={formData.session_name} onChange={handleChange} placeholder="e.g. Haldi Ceremony" maxLength={150} required />
               </div>
-
               <div className="form-group">
-                <label>
-                  Display Order<span>*</span>
-                </label>
-                <input
-                  type="number"
-                  name="display_order"
-                  value={formData.display_order}
-                  onChange={handleChange}
-                  min="1"
-                  required
-                />
-                <small className="field-hint">
-                  Filled automatically with the next free number.
-                </small>
+                <label>Display Order<span>*</span></label>
+                <input type="number" name="display_order" value={formData.display_order} onChange={handleChange} min="1" step="1" required />
+                <small className="field-hint">Suggested automatically using the next available number.</small>
               </div>
-
               <div className="form-group">
-                <label>
-                  Start Date &amp; Time<span>*</span>
-                </label>
-                <input
-                  type="datetime-local"
-                  name="start_datetime"
-                  value={formData.start_datetime}
-                  onChange={handleChange}
-                  required
-                />
-                {formData.start_datetime && (
-                  <small className="field-hint">
-                    {formatDateTime12(formData.start_datetime)}
-                  </small>
-                )}
+                <label>Start Date &amp; Time<span>*</span></label>
+                <input type="datetime-local" name="start_datetime" value={formData.start_datetime} onChange={handleChange} required />
+                {formData.start_datetime && <small className="field-hint">{formatDateTime12(formData.start_datetime)}</small>}
               </div>
-
               <div className="form-group">
-                <label>
-                  End Date &amp; Time<span>*</span>
-                </label>
-                <input
-                  type="datetime-local"
-                  name="end_datetime"
-                  value={formData.end_datetime}
-                  onChange={handleChange}
-                  required
-                />
-                {formData.end_datetime && (
-                  <small className="field-hint">
-                    {formatDateTime12(formData.end_datetime)}
-                  </small>
-                )}
+                <label>End Date &amp; Time<span>*</span></label>
+                <input type="datetime-local" name="end_datetime" value={formData.end_datetime} onChange={handleChange} required />
+                {formData.end_datetime && <small className="field-hint">{formatDateTime12(formData.end_datetime)}</small>}
               </div>
-
               <div className="form-group description-field">
                 <label>Description</label>
-                <textarea
-                  name="description"
-                  value={formData.description}
-                  onChange={handleChange}
-                  placeholder="Enter session description"
-                  rows="3"
-                />
+                <textarea name="description" value={formData.description} onChange={handleChange} placeholder="Enter session description" rows="3" />
+              </div>
+
+              <div className="form-group description-field session-speakers-field">
+                <label className="field-title"><Users size={16} /> Assign Speakers / Mentors / Judges</label>
+                <p className="speaker-help-text">Choose existing speaker profiles and set their roles for this session.</p>
+                {loadingSpeakers ? <p className="loading-text">Loading speakers...</p> : availableSpeakers.length === 0 ? (
+                  <p className="empty-text">No speaker profiles found. Create profiles in Speaker Management first.</p>
+                ) : (
+                  <div className="session-speakers-container">
+                    <div className="speaker-select-wrapper">
+                      <select className="master-speaker-select" value="" onChange={(event) => {
+                        const speakerId = Number(event.target.value);
+                        if (speakerId) handleSpeakerToggle(speakerId, true);
+                      }}>
+                        <option value="">+ Add a speaker, mentor, or judge...</option>
+                        {availableSpeakers.map((speaker) => {
+                          const speakerId = Number(speaker.speaker_id);
+                          const selected = sessionSpeakers.some((item) => Number(item.speaker_id) === speakerId);
+                          return <option key={speakerId} value={speakerId} disabled={selected}>{speaker.full_name}{selected ? ' (Already added)' : ''}</option>;
+                        })}
+                      </select>
+                    </div>
+                    <div className="assigned-speakers-list">
+                      {sessionSpeakers.length === 0 ? <div className="no-speakers-assigned">No speakers assigned to this session yet.</div> : sessionSpeakers.map((assignment) => {
+                        const speaker = availableSpeakers.find((item) => Number(item.speaker_id) === Number(assignment.speaker_id));
+                        if (!speaker) return null;
+                        return (
+                          <div key={assignment.speaker_id} className="assigned-speaker-card">
+                            <div className="speaker-info">
+                              <span className="speaker-name-text">{speaker.full_name}</span>
+                              {speaker.company_name && <small>{speaker.job_title ? `${speaker.job_title} · ` : ''}{speaker.company_name}</small>}
+                            </div>
+                            <div className="speaker-action-group">
+                              <select className="role-dropdown" value={assignment.speaker_role} onChange={(event) => handleSpeakerRoleChange(assignment.speaker_id, event.target.value)} aria-label={`Role for ${speaker.full_name}`}>
+                                {SPEAKER_ROLES.map((role) => <option key={role} value={role}>{role.charAt(0) + role.slice(1).toLowerCase()}</option>)}
+                              </select>
+                              <button type="button" className="remove-speaker-btn" onClick={() => handleSpeakerToggle(assignment.speaker_id, false)} title="Remove speaker" aria-label={`Remove ${speaker.full_name}`}><X size={16} /></button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                <p className="selected-count">Total assigned: <strong>{sessionSpeakers.length}</strong></p>
               </div>
 
               <div className="form-actions">
-                {editingSessionId && (
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    onClick={handleCancelEdit}
-                  >
-                    <X size={16} />
-                    Cancel
-                  </button>
-                )}
-
-                <button type="submit" className="primary-btn" disabled={saving}>
-                  {editingSessionId ? (
-                    <>
-                      <Edit size={16} />
-                      {saving ? 'Updating...' : 'Update Session'}
-                    </>
-                  ) : (
-                    <>
-                      <Plus size={16} />
-                      {saving ? 'Adding...' : 'Add Session'}
-                    </>
-                  )}
+                {editingSessionId && <button type="button" className="secondary-btn" onClick={handleCancelEdit}><X size={16} />Cancel</button>}
+                <button type="submit" className="primary-btn" disabled={saving || loadingSessions}>
+                  {editingSessionId ? <><Edit size={16} />{saving ? 'Updating...' : 'Update Session'}</> : <><Plus size={16} />{saving ? 'Adding...' : 'Add Session'}</>}
                 </button>
               </div>
             </form>
           </div>
 
-          {/* ---------- Session list (grouped by day) ---------- */}
-
           <div className="event-session-list-card">
             <div className="list-card-header">
-              <div>
-                <h2>Sessions</h2>
-                <p>{selectedEvent.title}</p>
-              </div>
+              <div><h2>Sessions</h2><p>{selectedEvent.title}</p></div>
               <div className="session-count">{sessions.length}</div>
             </div>
-
-            {loadingSessions ? (
-              <div className="session-loading">Loading sessions...</div>
-            ) : sessions.length === 0 ? (
-              <div className="no-sessions">
-                <ListOrdered size={36} />
-                <h3>No sessions added</h3>
-                <p>Add a session using the form above.</p>
-              </div>
+            {loadingSessions ? <div className="session-loading">Loading sessions...</div> : sessions.length === 0 ? (
+              <div className="no-sessions"><ListOrdered size={36} /><h3>No sessions added</h3><p>Add a session using the form above.</p></div>
             ) : (
               <div className="sessions-table-wrapper">
                 <table className="sessions-table">
-                  <thead>
-                    <tr>
-                      <th>#</th>
-                      <th>Session</th>
-                      <th>Time</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-
+                  <thead><tr><th>#</th><th>Session</th><th>Time</th><th>Actions</th></tr></thead>
                   <tbody>
                     {dayGroups.map((group) => (
-                      <React.Fragment key={group.key}>
-                        <tr className="day-row">
-                          <td colSpan={4}>
-                            <strong>
-                              {group.ms === null ? 'Date not set' : formatDayHeading(group.ms)}
-                            </strong>
-                            <em>
-                              {group.items.length}{' '}
-                              {group.items.length === 1 ? 'session' : 'sessions'}
-                            </em>
-                          </td>
-                        </tr>
-
+                      <Fragment key={group.key}>
+                        <tr className="day-row"><td colSpan={4}><strong>{group.ms === null ? 'Date not set' : formatDayHeading(group.ms)}</strong><em>{group.items.length} {group.items.length === 1 ? 'session' : 'sessions'}</em></td></tr>
                         {group.items.map((session) => {
-                          const s = toMs(session.start_datetime);
-                          const e = toMs(session.end_datetime);
-                          const sameDay = s !== null && e !== null && isSameDay(s, e);
-
+                          const start = toMs(session.start_datetime);
+                          const end = toMs(session.end_datetime);
+                          const sameDay = start !== null && end !== null && isSameDay(start, end);
                           return (
                             <tr key={session.session_id}>
-                              <td>
-                                <span className="order-number">
-                                  {session.display_order}
-                                </span>
-                              </td>
-
-                              <td>
-                                <div className="session-name">{session.session_name}</div>
-                                {session.description && (
-                                  <div className="session-description">
-                                    {session.description}
-                                  </div>
-                                )}
-                              </td>
-
-                              <td>
-                                <div className="schedule-item">
-                                  <Clock size={15} />
-                                  <div>
-                                    <div>
-                                      {formatTime12(session.start_datetime)} -{' '}
-                                      {sameDay
-                                        ? formatTime12(session.end_datetime)
-                                        : formatDateTime12(session.end_datetime)}
-                                    </div>
-                                  </div>
-                                </div>
-                              </td>
-
-                              <td>
-                                <div className="table-actions">
-                                  <button
-                                    type="button"
-                                    className="cancel-edit-btn"
-                                    onClick={handleCancelEdit}
-                                >
-                                    <X size={15} />
-                                    Cancel Edit
-                                </button>
-
-                            )}
-
-                        </div>
-
-
-                        <form
-                            onSubmit={handleSubmit}
-                            className="event-session-form"
-                        >
-
-                            <div className="form-group session-name-field">
-
-                                <label>
-                                    Session Name
-                                    <span>*</span>
-                                </label>
-
-                                <input
-                                    type="text"
-                                    name="session_name"
-                                    value={
-                                        formData.session_name
-                                    }
-                                    onChange={handleChange}
-                                    placeholder="e.g. Haldi Ceremony"
-                                    maxLength={150}
-                                    required
-                                />
-
-                            </div>
-
-
-                            <div className="form-group">
-
-                                <label>
-                                    Display Order
-                                    <span>*</span>
-                                </label>
-
-                                <input
-                                    type="number"
-                                    name="display_order"
-                                    value={
-                                        formData.display_order
-                                    }
-                                    onChange={handleChange}
-                                    min="1"
-                                    required
-                                />
-
-                            </div>
-
-
-                            <div className="form-group">
-
-                                <label>
-                                    Start Date & Time
-                                    <span>*</span>
-                                </label>
-
-                                <input
-                                    type="datetime-local"
-                                    name="start_datetime"
-                                    value={
-                                        formData.start_datetime
-                                    }
-                                    onChange={handleChange}
-                                    required
-                                />
-
-                            </div>
-
-
-                            <div className="form-group">
-
-                                <label>
-                                    End Date & Time
-                                    <span>*</span>
-                                </label>
-
-                                <input
-                                    type="datetime-local"
-                                    name="end_datetime"
-                                    value={
-                                        formData.end_datetime
-                                    }
-                                    onChange={handleChange}
-                                    required
-                                />
-
-                            </div>
-
-
-                            <div className="form-group description-field">
-
-                                <label>
-                                    Description
-                                </label>
-
-                                <textarea
-                                    name="description"
-                                    value={
-                                        formData.description
-                                    }
-                                    onChange={handleChange}
-                                    placeholder="Enter session description"
-                                    rows="3"
-                                />
-
-                            </div>
-
-
-                            {/* SPEAKERS / MENTORS / JUDGES */}
-                            <div className="form-group description-field session-speakers-field">
-                                <label className="field-title">
-                                    Assign Speakers / Mentors / Judges
-                                </label>
-                                <p className="speaker-help-text">
-                                    Select the people participating in this session and assign their specific roles.
-                                </p>
-
-                                {loadingSpeakers ? (
-                                    <p className="loading-text">Loading speakers...</p>
-                                ) : availableSpeakers.length === 0 ? (
-                                    <p className="empty-text">
-                                        No speaker profiles found. Create speaker profiles in Speaker Management first.
-                                    </p>
-                                ) : (
-                                    <div className="session-speakers-container">
-                                        {/* Speaker Selection Dropdown / Selector List */}
-                                        <div className="speaker-select-wrapper">
-                                            <select
-                                                className="master-speaker-select"
-                                                defaultValue=""
-                                                onChange={(e) => {
-                                                    const selectedId = Number(e.target.value);
-                                                    if (!selectedId) return;
-                                                    
-                                                    // Check if already added
-                                                    const exists = sessionSpeakers.some(item => item.speaker_id === selectedId);
-                                                    if (!exists) {
-                                                        handleSpeakerToggle(selectedId, true); // Adds speaker with default role
-                                                    }
-                                                    e.target.value = ""; // Reset dropdown
-                                                }}
-                                            >
-                                                <option value="" disabled>
-                                                    + Add a speaker, mentor, or judge...
-                                                </option>
-                                                {availableSpeakers.map((speaker) => {
-                                                    const speakerId = Number(speaker.speaker_id);
-                                                    const isAlreadySelected = sessionSpeakers.some(item => item.speaker_id === speakerId);
-                                                    
-                                                    return (
-                                                        <option 
-                                                            key={speakerId} 
-                                                            value={speakerId}
-                                                            disabled={isAlreadySelected}
-                                                        >
-                                                            {speaker.full_name} {isAlreadySelected ? "(Already Added)" : ""}
-                                                        </option>
-                                                    );
-                                                })}
-                                            </select>
-                                        </div>
-
-                                        {/* List of Assigned Speakers with their Role Dropdowns */}
-                                        <div className="assigned-speakers-list">
-                                            {sessionSpeakers.length === 0 ? (
-                                                <div className="no-speakers-assigned">
-                                                    No speakers assigned to this session yet. Choose one from the dropdown above.
-                                                </div>
-                                            ) : (
-                                                sessionSpeakers.map((assignment) => {
-                                                    const speakerData = availableSpeakers.find(
-                                                        (s) => Number(s.speaker_id) === Number(assignment.speaker_id)
-                                                    );
-                                                    if (!speakerData) return null;
-
-                                                    return (
-                                                        <div key={assignment.speaker_id} className="assigned-speaker-card">
-                                                            <div className="speaker-info">
-                                                                <span className="speaker-name-text">
-                                                                    {speakerData.full_name}
-                                                                </span>
-                                                            </div>
-
-                                                            <div className="speaker-action-group">
-                                                                <select
-                                                                    className="role-dropdown"
-                                                                    value={assignment.speaker_role}
-                                                                    onChange={(e) =>
-                                                                        handleSpeakerRoleChange(
-                                                                            assignment.speaker_id,
-                                                                            e.target.value
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <option value="SPEAKER">Speaker</option>
-                                                                    <option value="HOST">Host</option>
-                                                                    <option value="MENTOR">Mentor</option>
-                                                                    <option value="JUDGE">Judge</option>
-                                                                    <option value="PANELIST">Panelist</option>
-                                                                    <option value="GUEST">Guest</option>
-                                                                </select>
-
-                                                                <button
-                                                                    type="button"
-                                                                    className="remove-speaker-btn"
-                                                                    onClick={() => handleSpeakerToggle(assignment.speaker_id, false)}
-                                                                    title="Remove speaker"
-                                                                >
-                                                                    &times;
-                                                                </button>
-                                                            </div>
-                                                        </div>
-                                                    );
-                                                })
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
-
-                                <p className="selected-count">
-                                    Total assigned: <strong>{sessionSpeakers.length}</strong>
-                                </p>
-                            </div>
-
-
-                            <div className="form-actions">
-
-                                {editingSessionId && (
-
-                                    <button
-                                        type="button"
-                                        className="secondary-btn"
-                                        onClick={
-                                            handleCancelEdit
-                                        }
-                                    >
-                                        <X size={16} />
-                                        Cancel
-                                    </button>
-
-                                )}
-
-
-                                <button
-                                    type="submit"
-                                    className="primary-btn"
-                                    disabled={saving}
-                                >
-
-                                    {editingSessionId ? (
-
-                                        <>
-                                            <Edit size={16} />
-
-                                            {saving
-                                                ? 'Updating...'
-                                                : 'Update Session'}
-                                        </>
-
-                                    ) : (
-
-                                        <>
-                                            <Plus size={16} />
-
-                                            {saving
-                                                ? 'Adding...'
-                                                : 'Add Session'}
-                                        </>
-
-                                    )}
-
-                                </button>
-
-                            </div>
-
-                        </form>
-
-                    </div>
-
-
-                    {/* ==================================================
-                        SESSION LIST
-                    =================================================== */}
-
-                    <div className="event-session-list-card">
-
-                        <div className="list-card-header">
-
-                            <div>
-
-                                <h2>
-                                    Sessions
-                                </h2>
-
-                                <p>
-                                    {selectedEvent.title}
-                                </p>
-
-                            </div>
-
-                            <div className="session-count">
-                                {sessions.length}
-                            </div>
-
-                        </div>
-
-
-                        {loadingSessions ? (
-
-                            <div className="session-loading">
-                                Loading sessions...
-                            </div>
-
-                        ) : sessions.length === 0 ? (
-
-                            <div className="no-sessions">
-
-                                <ListOrdered size={36} />
-
-                                <h3>
-                                    No sessions added
-                                </h3>
-
-                                <p>
-                                    Add a session using
-                                    the form above.
-                                </p>
-
-                            </div>
-
-                        ) : (
-
-                            <div className="sessions-table-wrapper">
-
-                                <table className="sessions-table">
-
-                                    <thead>
-
-                                        <tr>
-
-                                            <th>
-                                                #
-                                            </th>
-
-                                            <th>
-                                                Session
-                                            </th>
-
-                                            <th>
-                                                Schedule
-                                            </th>
-
-                                            <th>
-                                                Actions
-                                            </th>
-
-                                        </tr>
-
-                                    </thead>
-
-
-                                    <tbody>
-
-                                        {sessions.map(
-                                            (session) => (
-
-                                                <tr
-                                                    key={
-                                                        session.session_id
-                                                    }
-                                                >
-
-                                                    <td>
-
-                                                        <span className="order-number">
-                                                            {
-                                                                session.display_order
-                                                            }
-                                                        </span>
-
-                                                    </td>
-
-
-                                                    <td>
-
-                                                        <div className="session-name">
-                                                            {
-                                                                session.session_name
-                                                            }
-                                                        </div>
-
-                                                        {session.description && (
-
-                                                            <div className="session-description">
-                                                                {
-                                                                    session.description
-                                                                }
-                                                            </div>
-
-                                                        )}
-
-                                                    </td>
-
-
-                                                    <td>
-
-                                                        <div className="schedule-item">
-
-                                                            <Clock size={15} />
-
-                                                            <div>
-
-                                                                <div>
-                                                                    {formatDateTime(
-                                                                        session.start_datetime
-                                                                    )}
-                                                                </div>
-
-                                                                <div className="schedule-end">
-                                                                    to{' '}
-                                                                    {formatDateTime(
-                                                                        session.end_datetime
-                                                                    )}
-                                                                </div>
-
-                                                            </div>
-
-                                                        </div>
-
-                                                    </td>
-
-
-                                                    <td>
-
-                                                        <div className="table-actions">
-
-                                                            <button
-                                                                type="button"
-                                                                className="edit-btn"
-                                                                onClick={() =>
-                                                                    handleEdit(
-                                                                        session
-                                                                    )
-                                                                }
-                                                                title="Edit session"
-                                                            >
-                                                                <Edit size={15} />
-                                                            </button>
-
-
-                                                            <button
-                                                                type="button"
-                                                                className="delete-btn"
-                                                                onClick={() =>
-                                                                    handleDelete(
-                                                                        session.session_id
-                                                                    )
-                                                                }
-                                                                title="Delete session"
-                                                            >
-                                                                <Trash2 size={15} />
-                                                            </button>
-
-                                                        </div>
-
-                                                    </td>
-
-                                                </tr>
-
-                                            )
-                                        )}
-
-                                    </tbody>
-
-                                </table>
-
-                            </div>
-
-                        )}
-
-                    </div>
-
-                </>
-
-                                    className="edit-btn"
-                                    onClick={() => handleEdit(session)}
-                                    title="Edit session"
-                                  >
-                                    <Edit size={15} />
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    className="delete-btn"
-                                    onClick={() => handleDelete(session.session_id)}
-                                    title="Delete session"
-                                  >
-                                    <Trash2 size={15} />
-                                  </button>
-                                </div>
-                              </td>
+                              <td><span className="order-number">{session.display_order}</span></td>
+                              <td><div className="session-name">{session.session_name}</div>{session.description && <div className="session-description">{session.description}</div>}</td>
+                              <td><div className="schedule-item"><Clock size={15} /><div>{formatTime12(session.start_datetime)} - {sameDay ? formatTime12(session.end_datetime) : formatDateTime12(session.end_datetime)}</div></div></td>
+                              <td><div className="table-actions">
+                                <button type="button" className="edit-btn" onClick={() => handleEdit(session)} title="Edit session" aria-label="Edit session"><Edit size={15} /></button>
+                                <button type="button" className="delete-btn" onClick={() => handleDelete(session.session_id)} title="Delete session" aria-label="Delete session"><Trash2 size={15} /></button>
+                              </div></td>
                             </tr>
                           );
                         })}
-                      </React.Fragment>
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>
@@ -1809,6 +610,4 @@ const EventSessions = () => {
       )}
     </div>
   );
-};
-
-export default EventSessions;
+}
