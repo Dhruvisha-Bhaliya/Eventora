@@ -1,6 +1,28 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { QRCodeCanvas } from "qrcode.react";
+import {
+  UserRound,
+  Pencil,
+  Save,
+  X,
+  MapPin,
+  CalendarDays,
+  Clock3,
+  CreditCard,
+  CheckCircle2,
+  Ticket,
+  Utensils,
+  ArrowLeft,
+  LoaderCircle,
+  AlertCircle,
+  CalendarCheck,
+  Radio,
+  Info,
+  ListChecks,
+  Users,
+  Flag,
+} from "lucide-react";
 
 import MainLayout from "../../layouts/user/MainLayout";
 
@@ -10,301 +32,742 @@ import {
   getMyTicket,
   createRegistration,
   getEventFoodMenu,
+  getEventSessions,
+  getMyProfile,
+  updateMyProfile,
+  getAuthToken,
 } from "../../services/api";
 
 import "../../styles/user/EventRegistration.css";
 
 const API_BASE_URL = "http://localhost:8000";
 
-/*
- * ---------------------------------------------------------
- * Banner
- * Sharp, uncropped image on top of a blurred copy of itself,
- * so any image shape fills the frame without stretching.
- * ---------------------------------------------------------
- */
-const Banner = ({ url, alt, className }) => {
-  if (!url) return null;
+/* =========================================================
+   Helpers
+========================================================= */
 
-  const src = url.startsWith("http") ? url : `${API_BASE_URL}${url}`;
+const toMs = (value) => {
+  if (!value) return null;
+  const t = new Date(value).getTime();
+  return Number.isNaN(t) ? null : t;
+};
+
+const formatDate = (value) => {
+  const t = toMs(value);
+  if (t === null) return "Not specified";
+  return new Date(t).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+/* 12-hour time, e.g. 09:30 AM */
+const formatTime = (value) => {
+  const t = toMs(value);
+  if (t === null) return "";
+  return new Date(t).toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+};
+
+const formatEventType = (type) =>
+  !type
+    ? "Event"
+    : String(type)
+      .toLowerCase()
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+
+const formatMoney = (amount, currency = "INR") =>
+  `${currency} ${Number(amount || 0).toFixed(2)}`;
+
+const pad = (n) => String(n).padStart(2, "0");
+
+const formatCountdown = (ms) => {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(total / 86400);
+  const h = Math.floor((total % 86400) / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+
+  if (d > 0) return `${d}d ${h}h ${m}m`;
+  if (h > 0) return `${h}h ${pad(m)}m ${pad(s)}s`;
+  return `${m}m ${pad(s)}s`;
+};
+
+const clamp = (n, min = 0, max = 100) => Math.min(max, Math.max(min, n));
+
+const getStatus = (start, end, now) => {
+  if (start === null) return "unknown";
+  if (now < start) return "upcoming";
+  if (end !== null && now >= end) return "ended";
+  return "live";
+};
+
+/* Live clock: re-renders the page every second. */
+const useNow = (interval = 1000) => {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), interval);
+    return () => clearInterval(id);
+  }, [interval]);
+
+  return now;
+};
+
+/* Add start / end / status / progress to every session. */
+const buildTimeline = (sessions, event, now) => {
+  const eventEnd = toMs(event?.end_datetime);
+
+  return sessions.map((session, index) => {
+    const start = toMs(session.start_datetime);
+    let end = toMs(session.end_datetime);
+
+    if (end === null) {
+      const next = sessions[index + 1];
+      end = toMs(next?.start_datetime) ?? eventEnd ?? (start ? start + 3600000 : null);
+    }
+
+    const status = getStatus(start, end, now);
+    const progress =
+      status === "ended"
+        ? 100
+        : status === "live" && end > start
+          ? clamp(((now - start) / (end - start)) * 100)
+          : 0;
+
+    return { ...session, _start: start, _end: end, status, progress };
+  });
+};
+
+/* =========================================================
+   Banner
+========================================================= */
+
+const resolveImage = (url) =>
+  /^https?:\/\//i.test(url)
+    ? url
+    : `${API_BASE_URL}${url.startsWith("/") ? "" : "/"}${url}`;
+
+/* =========================================================
+   Compact attendee profile
+========================================================= */
+
+const AttendeeProfile = () => {
+  const [profile, setProfile] = useState({ full_name: "", email: "", phone: "" });
+  const [saved, setSaved] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    (async () => {
+      try {
+        const data = await getMyProfile();
+        if (!active) return;
+        const n = {
+          full_name: data?.full_name || "",
+          email: data?.email || "",
+          phone: data?.phone || "",
+        };
+        setProfile(n);
+        setSaved(n);
+      } catch (e) {
+        if (active) setError(e?.message || "Unable to load attendee details.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleChange = (e) =>
+    setProfile((p) => ({ ...p, [e.target.name]: e.target.value }));
+
+  const handleCancel = () => {
+    if (saved) setProfile({ ...saved });
+    setEditing(false);
+    setError("");
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+
+    if (!profile.full_name.trim()) return setError("Please enter your full name.");
+    if (!profile.email.trim()) return setError("Please enter your email address.");
+
+    try {
+      setSaving(true);
+      setError("");
+
+      const result = await updateMyProfile({
+        full_name: profile.full_name.trim(),
+        email: profile.email.trim(),
+        phone: profile.phone.trim(),
+      });
+
+      const u = result?.profile || result;
+      const n = {
+        full_name: u?.full_name || profile.full_name.trim(),
+        email: u?.email || profile.email.trim(),
+        phone: u?.phone ?? profile.phone.trim(),
+      };
+
+      setProfile(n);
+      setSaved(n);
+      setEditing(false);
+    } catch (err) {
+      setError(err?.message || "Unable to save your profile.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="ev-profile ev-profile-loading">
+        <LoaderCircle className="ev-spin" size={18} />
+        <span>Loading your details...</span>
+      </div>
+    );
+  }
+
+  const initial = (saved?.full_name || "?").trim().charAt(0).toUpperCase();
 
   return (
-    <div className={className}>
-      <div
-        className="banner-backdrop"
-        style={{ backgroundImage: `url("${src}")` }}
-        aria-hidden="true"
-      />
-      <img
-        className="banner-img"
-        src={src}
-        alt={alt}
-        decoding="async"
-      />
+    <div className="ev-profile">
+      {!editing ? (
+        <div className="ev-profile-row">
+          <span className="ev-avatar">{saved ? initial : <UserRound size={18} />}</span>
+
+          <div className="ev-profile-text">
+            {saved ? (
+              <>
+                <strong>{saved.full_name}</strong>
+                <span>{saved.email}</span>
+                {saved.phone && <span>{saved.phone}</span>}
+              </>
+            ) : (
+              <span>Sign in as an attendee to continue.</span>
+            )}
+          </div>
+
+          {saved && (
+            <button
+              type="button"
+              className="ev-icon-btn"
+              onClick={() => setEditing(true)}
+              aria-label="Edit attendee details"
+              title="Edit details"
+            >
+              <Pencil size={15} />
+            </button>
+          )}
+        </div>
+      ) : (
+        <form className="ev-profile-form" onSubmit={handleSave}>
+          <input
+            name="full_name"
+            value={profile.full_name}
+            onChange={handleChange}
+            placeholder="Full name"
+            autoComplete="name"
+            maxLength={150}
+            disabled={saving}
+            required
+          />
+          <input
+            name="email"
+            type="email"
+            value={profile.email}
+            onChange={handleChange}
+            placeholder="Email address"
+            autoComplete="email"
+            disabled={saving}
+            required
+          />
+          <input
+            name="phone"
+            type="tel"
+            value={profile.phone}
+            onChange={handleChange}
+            placeholder="Phone number"
+            autoComplete="tel"
+            maxLength={20}
+            disabled={saving}
+          />
+
+          <div className="ev-profile-actions">
+            <button
+              type="submit"
+              className="ev-icon-btn ev-icon-save"
+              disabled={saving}
+              aria-label="Save changes"
+              title="Save changes"
+            >
+              {saving ? <LoaderCircle className="ev-spin" size={16} /> : <Save size={16} />}
+            </button>
+            <button
+              type="button"
+              className="ev-icon-btn ev-icon-cancel"
+              onClick={handleCancel}
+              disabled={saving}
+              aria-label="Cancel"
+              title="Cancel"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </form>
+      )}
+
+      {error && (
+        <p className="ev-inline-error" role="alert">
+          <AlertCircle size={14} /> {error}
+        </p>
+      )}
     </div>
   );
 };
 
-/*
- * ---------------------------------------------------------
- * Food menu list
- * ---------------------------------------------------------
- */
-const FoodMenuList = ({ items, currency }) => (
-  <div className="food-menu-list">
-    {items.map((food) => (
-      <div className="food-item" key={food.menu_id}>
-        <div className="food-item-main">
-          <div>
-            <span className="food-category">{food.food_category}</span>
+/* =========================================================
+   Live status strip (shown inside the hero)
+========================================================= */
 
-            <h3>{food.item_name}</h3>
+const splitCountdown = (ms) => {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return {
+    d: Math.floor(total / 86400),
+    h: Math.floor((total % 86400) / 3600),
+    m: Math.floor((total % 3600) / 60),
+    s: total % 60,
+  };
+};
 
-            {food.description && <p>{food.description}</p>}
-          </div>
+const CountTiles = ({ ms }) => {
+  const { d, h, m, s } = splitCountdown(ms);
 
-          <div className="food-item-right">
-            {food.is_vegetarian && (
-              <span className="veg-badge">Vegetarian</span>
-            )}
+  const tiles = [
+    ...(d > 0 ? [{ value: d, label: d === 1 ? "day" : "days" }] : []),
+    { value: pad(h), label: "hours" },
+    { value: pad(m), label: "min" },
+    { value: pad(s), label: "sec" },
+  ];
 
-            <strong>
-              {currency || "INR"} {Number(food.price || 0).toFixed(2)}
-            </strong>
-          </div>
+  return (
+    <div className="ev-count" role="timer" aria-live="off">
+      {tiles.map((t) => (
+        <div className="ev-count-tile" key={t.label}>
+          <strong>{t.value}</strong>
+          <span>{t.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+const LiveStrip = ({ event, timeline, now }) => {
+  const start = toMs(event.start_datetime);
+  const lastSessionEnd = timeline.length
+    ? Math.max(...timeline.map((s) => s._end || 0))
+    : null;
+  const end = toMs(event.end_datetime) ?? (lastSessionEnd || null);
+  const status = getStatus(start, end, now);
+
+  if (status === "unknown") return null;
+
+  const liveIndex = timeline.findIndex((s) => s.status === "live");
+  const liveSession = liveIndex >= 0 ? timeline[liveIndex] : null;
+
+  const overall =
+    status === "live" && end && end > start
+      ? clamp(((now - start) / (end - start)) * 100)
+      : status === "ended"
+        ? 100
+        : 0;
+
+  return (
+    <div className={`ev-strip ev-strip-${status}`}>
+      <div className="ev-strip-left">
+        {status === "live" ? (
+          <span className="ev-live-pill">
+            <span className="ev-live-dot" /> LIVE
+          </span>
+        ) : (
+          <span className="ev-strip-icon">
+            {status === "ended" ? <Flag size={17} /> : <Clock3 size={17} />}
+          </span>
+        )}
+
+        <div className="ev-strip-text">
+          {status === "upcoming" && (
+            <>
+              <strong>Event starts soon</strong>
+              <span>
+                {formatDate(event.start_datetime)}, {formatTime(event.start_datetime)}
+              </span>
+            </>
+          )}
+
+          {status === "live" && (
+            <>
+              <strong>
+                {liveSession
+                  ? liveSession.session_name || "Session in progress"
+                  : "Event in progress"}
+              </strong>
+              <span>
+                {liveSession
+                  ? `Session ${liveIndex + 1} of ${timeline.length}`
+                  : "Happening right now"}
+                {end ? `, event ends at ${formatTime(end)}` : ""}
+              </span>
+            </>
+          )}
+
+          {status === "ended" && (
+            <>
+              <strong>This event has ended</strong>
+              <span>
+                Finished on {formatDate(event.end_datetime || event.start_datetime)}
+              </span>
+            </>
+          )}
         </div>
       </div>
+
+      {status === "upcoming" && <CountTiles ms={start - now} />}
+      {status === "live" && end && <CountTiles ms={end - now} />}
+
+      {status !== "upcoming" && (
+        <div className="ev-strip-bar" aria-hidden="true">
+          <span style={{ width: `${overall}%` }} />
+        </div>
+      )}
+    </div>
+  );
+};
+
+/* =========================================================
+   Real-time session timeline
+========================================================= */
+
+const sessionLabel = (s, now) => {
+  if (s.status === "live") return `Ends in ${formatCountdown(s._end - now)}`;
+  if (s.status === "upcoming") return `Starts in ${formatCountdown(s._start - now)}`;
+  if (s.status === "ended") return "Finished";
+  return "";
+};
+
+const SessionTimeline = ({ timeline, now, loading, error }) => {
+  if (loading) {
+    return (
+      <div className="ev-empty">
+        <LoaderCircle className="ev-spin" size={20} />
+        <span>Loading sessions...</span>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="ev-empty">
+        {/log(ged)?\s?in/i.test(error)
+          ? "Sign in to see the live event schedule."
+          : "The schedule is unavailable right now."}
+      </div>
+    );
+  }
+
+  if (timeline.length === 0) {
+    return <div className="ev-empty">No sessions have been added to this event yet.</div>;
+  }
+
+  return (
+    <ol className="ev-timeline">
+      {timeline.map((s, index) => (
+        <li
+          key={s.session_id ?? `${s.session_name || "session"}-${index}`}
+          className={`ev-tl-item ev-tl-${s.status}`}
+        >
+          <div className="ev-tl-rail" aria-hidden="true">
+            <span className="ev-tl-node">
+              {s.status === "ended" && <CheckCircle2 size={14} />}
+              {s.status === "live" && <Radio size={13} />}
+            </span>
+            {index < timeline.length - 1 && (
+              <span className="ev-tl-line">
+                <span style={{ height: `${s.progress}%` }} />
+              </span>
+            )}
+          </div>
+
+          <div className="ev-tl-card">
+            <div className="ev-tl-top">
+              <span className="ev-tl-time">
+                {formatTime(s.start_datetime) || "Time TBA"}
+                {s._end && s.end_datetime ? ` – ${formatTime(s.end_datetime)}` : ""}
+              </span>
+              <span className={`ev-tl-badge ev-tl-badge-${s.status}`}>
+                {s.status === "live" && <span className="ev-live-dot" />}
+                {s.status === "live" ? "Live now" : s.status === "ended" ? "Ended" : "Upcoming"}
+              </span>
+            </div>
+
+            <h3>{s.session_name || "Event Session"}</h3>
+            <small className="ev-tl-date">
+              {formatDate(s.start_datetime)}
+              {s.venue_name ? ` - ${s.venue_name}` : ""}
+            </small>
+
+            {s.description && <p>{s.description}</p>}
+
+            {s.status === "live" && (
+              <div className="ev-tl-progress">
+                <div className="ev-tl-progress-bar">
+                  <span style={{ width: `${s.progress}%` }} />
+                </div>
+                <small>{Math.round(s.progress)}% complete · {sessionLabel(s, now)}</small>
+              </div>
+            )}
+
+            {s.status === "upcoming" && <small className="ev-tl-note">{sessionLabel(s, now)}</small>}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+};
+
+/* =========================================================
+   Food menu & map
+========================================================= */
+
+const FoodMenuList = ({ items, currency }) => (
+  <div className="ev-food-grid">
+    {items.map((food, i) => (
+      <article className="ev-food" key={food.menu_id ?? `${food.item_name}-${i}`}>
+        <div>
+          <span className="ev-food-cat">{food.food_category || "Menu"}</span>
+          <h3>
+            {food.is_vegetarian && <span className="ev-veg" title="Vegetarian" />}
+            {food.item_name}
+          </h3>
+          {food.description && <p>{food.description}</p>}
+        </div>
+        <strong>{formatMoney(food.price, currency)}</strong>
+      </article>
     ))}
   </div>
 );
 
-/*
- * ---------------------------------------------------------
- * Map modal
- * ---------------------------------------------------------
- */
 const MapModal = ({ event, onClose }) => {
-  const latitude = Number(event.latitude);
-  const longitude = Number(event.longitude);
+  const lat = Number(event.latitude);
+  const lng = Number(event.longitude);
 
-  const embedUrl =
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+
+  const src =
     `https://www.openstreetmap.org/export/embed.html?bbox=` +
-    `${longitude - 0.01},${latitude - 0.01},` +
-    `${longitude + 0.01},${latitude + 0.01}` +
-    `&layer=mapnik&marker=${latitude},${longitude}`;
+    `${lng - 0.01},${lat - 0.01},${lng + 0.01},${lat + 0.01}` +
+    `&layer=mapnik&marker=${lat},${lng}`;
 
   return (
-    <div className="map-modal-overlay" onClick={onClose}>
-      <div className="map-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="map-modal-header">
+    <div className="ev-modal-overlay" onClick={onClose} role="presentation">
+      <div
+        className="ev-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Event location map"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="ev-modal-head">
           <div>
             <h2>{event.venue_name || "Event Location"}</h2>
-
             <p>{event.address}</p>
           </div>
-
-          <button
-            type="button"
-            className="map-close-button"
-            onClick={onClose}
-            aria-label="Close map"
-          >
-            ×
+          <button type="button" className="ev-icon-btn" onClick={onClose} aria-label="Close map">
+            <X size={18} />
           </button>
         </div>
-
-        <div className="map-container">
-          <iframe
-            title="Event Location"
-            src={embedUrl}
-            width="100%"
-            height="450"
-            style={{ border: 0 }}
-            loading="lazy"
-          ></iframe>
-        </div>
+        <iframe title="Event location" src={src} loading="lazy" />
       </div>
     </div>
   );
 };
 
+/* =========================================================
+   Main page
+========================================================= */
+
 const EventRegistration = () => {
   const { eventId } = useParams();
   const navigate = useNavigate();
+  const now = useNow(1000);
 
   const [event, setEvent] = useState(null);
   const [fields, setFields] = useState([]);
   const [capabilities, setCapabilities] = useState({});
-
   const [fieldValues, setFieldValues] = useState({});
 
   const [registration, setRegistration] = useState(null);
   const [ticket, setTicket] = useState(null);
-
   const [foodMenu, setFoodMenu] = useState([]);
+
+  const [sessions, setSessions] = useState([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [sessionsError, setSessionsError] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
-
   const [mapOpen, setMapOpen] = useState(false);
+  const [tab, setTab] = useState("overview");
 
-  /*
-   * ---------------------------------------------------------
-   * Load registration page
-   * ---------------------------------------------------------
-   */
-  useEffect(() => {
-    window.scrollTo(0, 0);
-    loadRegistrationData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eventId]);
+  const loadEventSessions = useCallback(async (id) => {
+    setSessionsLoading(true);
+    setSessionsError("");
 
-  const loadRegistrationData = async () => {
     try {
-      setLoading(true);
-      setError("");
+      const data = await getEventSessions(id);
 
-      /*
-       * Load event + custom registration fields
-       */
+      const list = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.sessions)
+          ? data.sessions
+          : Array.isArray(data?.event_sessions)
+            ? data.event_sessions
+            : [];
+
+      list.sort(
+        (a, b) =>
+          (toMs(a.start_datetime) ?? 0) - (toMs(b.start_datetime) ?? 0) ||
+          Number(a.display_order ?? 1) - Number(b.display_order ?? 1)
+      );
+
+      setSessions(list);
+    } catch (e) {
+      console.error("Failed to load event sessions:", e);
+      setSessionsError(e?.message || "Failed to load event sessions.");
+      setSessions([]);
+    } finally {
+      setSessionsLoading(false);
+    }
+  }, []);
+
+  const loadRegistrationData = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    setEvent(null);
+    setRegistration(null);
+    setTicket(null);
+    setSuccess(false);
+    setFields([]);
+    setFieldValues({});
+    setFoodMenu([]);
+    setSessions([]);
+    setTab("overview");
+
+    try {
       const formData = await getEventRegistrationFields(eventId);
 
-      setEvent(formData.event);
-      setFields(formData.fields || []);
-      setCapabilities(formData.capabilities || {});
+      setEvent(formData?.event || null);
 
-      /*
-       * Initialize custom field values
-       */
-      const initialValues = {};
+      const eventFields = formData?.fields || [];
+      const caps = formData?.capabilities || {};
 
-      (formData.fields || []).forEach((field) => {
-        initialValues[field.field_id] = "";
+      setFields(eventFields);
+      setCapabilities(caps);
+
+      const initial = {};
+      eventFields.forEach((f) => {
+        initial[f.field_id] = "";
       });
+      setFieldValues(initial);
 
-      setFieldValues(initialValues);
+      await loadEventSessions(eventId);
 
-      /*
-       * Check whether user already registered
-       */
       try {
-        const existingRegistration = await getMyRegistration(eventId);
+        const existing = await getMyRegistration(eventId);
 
-        if (existingRegistration?.registered) {
-          setRegistration(existingRegistration);
+        if (existing?.registered) {
+          setRegistration(existing);
           setSuccess(true);
 
-          /*
-           * Ticket should only be loaded when:
-           * 1. event supports ticket
-           * 2. registration is CONFIRMED
-           */
-          if (
-            formData.capabilities?.ticket === true &&
-            existingRegistration.status === "CONFIRMED"
-          ) {
+          if (caps.ticket === true && existing.status === "CONFIRMED") {
             try {
-              const ticketData = await getMyTicket(
-                existingRegistration.registration_id
-              );
-
-              setTicket(ticketData);
+              setTicket(await getMyTicket(existing.registration_id));
             } catch (ticketError) {
-              /*
-               * Ticket may not have been generated yet.
-               * Do not break registration page.
-               */
+              console.error("Ticket could not be loaded:", ticketError);
               setTicket(null);
             }
           }
         }
-      } catch (registrationError) {
-        /*
-         * If user is not registered, continue normally.
-         */
+      } catch {
         setRegistration(null);
         setSuccess(false);
       }
 
-      /*
-       * Load food menu (optional)
-       */
       try {
         const foodData = await getEventFoodMenu(eventId);
-
         setFoodMenu(foodData?.food_menu || []);
-      } catch (foodError) {
+      } catch {
         setFoodMenu([]);
       }
-    } catch (err) {
-      console.error(err);
-
-      setError(err.message || "Failed to load registration page.");
+    } catch (loadError) {
+      console.error("Failed to load registration data:", loadError);
+      setError(loadError?.message || "Failed to load the registration page.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [eventId, loadEventSessions]);
 
-  /*
-   * ---------------------------------------------------------
-   * Field change
-   * ---------------------------------------------------------
-   */
-  const handleFieldChange = (fieldId, value) => {
-    setFieldValues((previous) => ({
-      ...previous,
-      [fieldId]: value,
-    }));
-  };
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "auto" });
+    loadRegistrationData();
+  }, [loadRegistrationData]);
 
-  /*
-   * ---------------------------------------------------------
-   * Submit registration
-   * ---------------------------------------------------------
-   */
+  const timeline = useMemo(
+    () => buildTimeline(sessions, event, now),
+    [sessions, event, now]
+  );
+
+  const liveCount = timeline.filter((s) => s.status === "live").length;
+
+  const handleFieldChange = (fieldId, value) =>
+    setFieldValues((prev) => ({ ...prev, [fieldId]: value }));
+
   const handleRegister = async (e) => {
     e.preventDefault();
-
-    if (!event) {
-      return;
-    }
+    if (!event) return;
 
     setError("");
 
-    /*
-     * Validate required fields
-     */
     for (const field of fields) {
-      if (field.is_required) {
-        const value = fieldValues[field.field_id];
-
-        if (
-          value === undefined ||
-          value === null ||
-          String(value).trim() === ""
-        ) {
-          setError(`Please enter ${field.field_name}.`);
-
-          return;
-        }
+      if (!field.is_required) continue;
+      const value = fieldValues[field.field_id];
+      if (value === undefined || value === null || String(value).trim() === "") {
+        setError(`Please enter ${field.field_name}.`);
+        return;
       }
     }
 
     try {
       setSubmitting(true);
 
-      const result = await createRegistration(
-        Number(eventId),
-        fieldValues
-      );
+      const result = await createRegistration(Number(eventId), fieldValues);
 
-      /*
-       * Convert API response into registration object
-       */
-      const newRegistration = {
+      setRegistration({
         registered: true,
         registration_id: result.registration_id,
         registration_number: result.registration_number,
@@ -312,112 +775,35 @@ const EventRegistration = () => {
         participant_id: result.participant_id,
         status: result.status,
         total_amount: result.total_amount,
-      };
-
-      setRegistration(newRegistration);
+      });
       setSuccess(true);
 
-      /*
-       * Ticket is NOT generated for PENDING_PAYMENT.
-       * It only exists after payment confirmation.
-       */
       if (result.status === "CONFIRMED" && capabilities.ticket === true) {
         try {
-          const ticketData = await getMyTicket(result.registration_id);
-
-          setTicket(ticketData);
-        } catch (ticketError) {
+          setTicket(await getMyTicket(result.registration_id));
+        } catch {
           setTicket(null);
         }
       } else {
         setTicket(null);
       }
 
-      window.scrollTo({
-        top: 0,
-        behavior: "smooth",
-      });
-    } catch (err) {
-      console.error(err);
-
-      setError(err.message || "Registration failed.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (submitError) {
+      console.error("Registration failed:", submitError);
+      setError(submitError?.message || "Registration failed.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  /*
-   * ---------------------------------------------------------
-   * Helpers
-   * ---------------------------------------------------------
-   */
-
-  const isRSVPEvent = () => {
-    const type = event?.event_type?.toUpperCase();
-
-    return type === "WEDDING" || type === "BIRTHDAY" || type === "SOCIAL";
-  };
-
-  const formatEventType = (type) => {
-    if (!type) return "";
-
-    return type
-      .toLowerCase()
-      .replace(/\b\w/g, (char) => char.toUpperCase());
-  };
-
-  const formatDate = (dateValue) => {
-    if (!dateValue) return "";
-
-    const date = new Date(dateValue);
-
-    if (Number.isNaN(date.getTime())) {
-      return dateValue;
-    }
-
-    return date.toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
-  };
-
-  const formatTime = (dateValue) => {
-    if (!dateValue) return "";
-
-    const date = new Date(dateValue);
-
-    if (Number.isNaN(date.getTime())) {
-      return "";
-    }
-
-    return date.toLocaleTimeString("en-IN", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
-
-  const formatPrice = () => {
-    if (!event) return "";
-
-    const amount = Number(event.price || 0);
-
-    return `${event.currency || "INR"} ${amount.toFixed(2)}`;
-  };
+  const isRSVPEvent = () =>
+    ["WEDDING", "BIRTHDAY", "SOCIAL"].includes(event?.event_type?.toUpperCase());
 
   const getFieldOptions = (field) => {
-    if (!field?.options) {
-      return [];
-    }
-
-    if (Array.isArray(field.options)) {
-      return field.options;
-    }
-
-    if (Array.isArray(field.options.options)) {
-      return field.options.options;
-    }
-
+    if (!field?.options) return [];
+    if (Array.isArray(field.options)) return field.options;
+    if (Array.isArray(field.options.options)) return field.options.options;
     return [];
   };
 
@@ -429,54 +815,30 @@ const EventRegistration = () => {
     event?.longitude !== undefined &&
     event?.longitude !== "";
 
-  const openMap = () => {
-    if (hasCoordinates) {
-      setMapOpen(true);
-    }
-  };
-
-  /*
-   * ---------------------------------------------------------
-   * Loading
-   * ---------------------------------------------------------
-   */
-
   if (loading) {
     return (
       <MainLayout>
-        <div className="registration-page">
-          <div className="registration-loading">
-            <div className="loading-spinner"></div>
-            <p>Loading registration page...</p>
+        <div className="ev-page">
+          <div className="ev-center">
+            <LoaderCircle className="ev-spin" size={34} />
+            <h2>Preparing your event</h2>
+            <p>Loading the registration details...</p>
           </div>
         </div>
       </MainLayout>
     );
   }
 
-  /*
-   * ---------------------------------------------------------
-   * Error
-   * ---------------------------------------------------------
-   */
-
   if (!event) {
     return (
       <MainLayout>
-        <div className="registration-page">
-          <div className="registration-error-card">
-            <div className="error-icon">!</div>
-
-            <h2>Unable to Load Registration</h2>
-
+        <div className="ev-page">
+          <div className="ev-center ev-center-error">
+            <AlertCircle size={32} />
+            <h2>Unable to load registration</h2>
             <p>{error || "This event could not be found."}</p>
-
-            <button
-              type="button"
-              className="primary-button"
-              onClick={() => navigate("/events")}
-            >
-              Browse Events
+            <button type="button" className="ev-btn" onClick={() => navigate("/events")}>
+              <ArrowLeft size={16} /> Browse events
             </button>
           </div>
         </div>
@@ -484,645 +846,341 @@ const EventRegistration = () => {
     );
   }
 
-  /*
-   * ---------------------------------------------------------
-   * SUCCESS PAGE
-   * ---------------------------------------------------------
-   */
-
-  if (success && registration) {
-    const isPendingPayment = registration.status === "PENDING_PAYMENT";
-    const isConfirmed = registration.status === "CONFIRMED";
-    const rsvpEvent = isRSVPEvent();
-
-    return (
-      <MainLayout>
-        <div className="registration-page">
-          <div className="registration-success-container">
-            {/* Success Header */}
-            <div className="success-header">
-              <div
-                className={`success-icon ${isPendingPayment ? "pending-icon" : ""
-                  }`}
-              >
-                {isPendingPayment ? "₹" : "✓"}
-              </div>
-
-              {isPendingPayment ? (
-                <>
-                  <h1>Registration Created</h1>
-
-                  <p>
-                    Your registration has been created, but payment
-                    confirmation is still pending.
-                  </p>
-                </>
-              ) : isConfirmed ? (
-                <>
-                  <h1>
-                    {rsvpEvent ? "RSVP Confirmed" : "Registration Confirmed"}
-                  </h1>
-
-                  <p>
-                    {rsvpEvent
-                      ? `Your RSVP for ${event.title} has been confirmed.`
-                      : `You are successfully registered for ${event.title}.`}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <h1>Registration Status</h1>
-
-                  <p>
-                    Your registration status is{" "}
-                    <strong>{registration.status}</strong>.
-                  </p>
-                </>
-              )}
-            </div>
-
-            {/* Event Card */}
-            <div
-              className={`success-event-card ${event.banner_url ? "" : "no-banner"
-                }`}
-            >
-              <Banner
-                url={event.banner_url}
-                alt={event.title}
-                className="success-event-image"
-              />
-
-              <div className="success-event-content">
-                <span className="event-type-badge">
-                  {formatEventType(event.event_type)}
-                </span>
-
-                <h2>{event.title}</h2>
-
-                <div className="success-event-meta">
-                  <div>
-                    <span className="meta-label">Date</span>
-
-                    <strong>{formatDate(event.start_datetime)}</strong>
-                  </div>
-
-                  <div>
-                    <span className="meta-label">Time</span>
-
-                    <strong>{formatTime(event.start_datetime)}</strong>
-                  </div>
-
-                  {event.venue_name && (
-                    <div>
-                      <span className="meta-label">Venue</span>
-
-                      <strong>{event.venue_name}</strong>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Registration Details */}
-            <div className="registration-details-card">
-              <div className="section-heading">
-                <h2>Registration Details</h2>
-              </div>
-
-              <div className="registration-details-grid">
-                <div className="registration-detail">
-                  <span>Registration Number</span>
-
-                  <strong>{registration.registration_number}</strong>
-                </div>
-
-                <div className="registration-detail">
-                  <span>Status</span>
-
-                  <strong
-                    className={`status-${String(
-                      registration.status
-                    ).toLowerCase()}`}
-                  >
-                    {registration.status}
-                  </strong>
-                </div>
-
-                <div className="registration-detail">
-                  <span>Amount</span>
-
-                  <strong>
-                    {event.currency || "INR"}{" "}
-                    {Number(registration.total_amount || 0).toFixed(2)}
-                  </strong>
-                </div>
-              </div>
-            </div>
-
-            {/* PAYMENT PENDING */}
-            {isPendingPayment && (
-              <div className="payment-pending-card">
-                <div className="payment-pending-icon">₹</div>
-
-                <div className="payment-pending-content">
-                  <h2>Payment Pending</h2>
-
-                  <p>
-                    Your registration has been created. Please complete the
-                    payment to confirm your registration.
-                  </p>
-
-                  <div className="payment-summary">
-                    <span>Amount to Pay</span>
-
-                    <strong>
-                      {event.currency || "INR"}{" "}
-                      {Number(registration.total_amount || 0).toFixed(2)}
-                    </strong>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="proceed-payment-button"
-                    onClick={() => {
-                      window.location.href = "http://localhost:3000/payment";
-                    }}
-                  >
-                    Proceed to Payment
-                  </button>
-
-                  <p className="payment-security-note">
-                    🔒 You will be redirected to the secure payment page.
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* CONFIRMED BUT TICKET NOT GENERATED */}
-            {isConfirmed && capabilities.ticket === true && !ticket && (
-              <div className="ticket-pending-card">
-                <div className="ticket-pending-icon">🎟</div>
-
-                <div>
-                  <h2>Ticket Processing</h2>
-
-                  <p>
-                    Your registration is confirmed. Your ticket is not
-                    available yet.
-                  </p>
-
-                  <p>Please check again shortly.</p>
-                </div>
-              </div>
-            )}
-
-            {/* TICKET */}
-            {isConfirmed && capabilities.ticket === true && ticket && (
-              <div className="ticket-section">
-                <div className="ticket-section-header">
-                  <div>
-                    <span className="section-label">YOUR DIGITAL TICKET</span>
-
-                    <h2>Event Ticket</h2>
-                  </div>
-
-                  <span className="ticket-active-badge">ACTIVE</span>
-                </div>
-
-                <div className="digital-ticket">
-                  {/* Left side */}
-                  <div className="ticket-left">
-                    <div className="ticket-brand">EVENTORA</div>
-
-                    <h3>{event.title}</h3>
-
-                    <div className="ticket-info-grid">
-                      <div>
-                        <span>Ticket Number</span>
-
-                        <strong>{ticket.ticket_number}</strong>
-                      </div>
-
-                      <div>
-                        <span>Registration</span>
-
-                        <strong>{registration.registration_number}</strong>
-                      </div>
-
-                      <div>
-                        <span>Date</span>
-
-                        <strong>{formatDate(event.start_datetime)}</strong>
-                      </div>
-
-                      <div>
-                        <span>Time</span>
-
-                        <strong>{formatTime(event.start_datetime)}</strong>
-                      </div>
-
-                      {event.venue_name && (
-                        <div className="ticket-full-width">
-                          <span>Venue</span>
-
-                          <strong>{event.venue_name}</strong>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Ticket separator */}
-                  <div className="ticket-separator">
-                    <span></span>
-                  </div>
-
-                  {/* Right QR */}
-                  <div className="ticket-right">
-                    <div className="qr-box">
-                      <QRCodeCanvas
-                        value={`EVENTORA:TICKET:${ticket.qr_token}`}
-                        size={150}
-                        level="H"
-                      />
-                    </div>
-
-                    <p>Scan this QR code at entry</p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* NO TICKET */}
-            {isConfirmed && capabilities.ticket === false && !rsvpEvent && (
-              <div className="no-ticket-card">
-                <div className="no-ticket-icon">✓</div>
-
-                <div>
-                  <h2>Registration Confirmed</h2>
-
-                  <p>
-                    Your registration is confirmed. No digital ticket is
-                    required for this event.
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* RSVP */}
-            {isConfirmed && rsvpEvent && (
-              <div className="rsvp-confirmed-card">
-                <div className="rsvp-icon">✓</div>
-
-                <div>
-                  <h2>RSVP Confirmed</h2>
-
-                  <p>Thank you for confirming your attendance.</p>
-                </div>
-              </div>
-            )}
-
-            {/* Event Location */}
-            {event.address && (
-              <div className="location-card">
-                <div className="section-heading">
-                  <h2>Event Location</h2>
-                </div>
-
-                <div className="location-content">
-                  <div>
-                    <h3>{event.venue_name || "Event Venue"}</h3>
-
-                    <p>{event.address}</p>
-                  </div>
-
-                  {hasCoordinates && (
-                    <button
-                      type="button"
-                      className="map-button"
-                      onClick={openMap}
-                    >
-                      View Map
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Food Menu */}
-            {foodMenu.length > 0 && (
-              <div className="food-menu-card">
-                <div className="section-heading">
-                  <h2>Food Menu</h2>
-
-                  <p>Food and menu details for this event.</p>
-                </div>
-
-                <FoodMenuList items={foodMenu} currency={event.currency} />
-              </div>
-            )}
-
-            {/* Actions */}
-            <div className="registration-actions">
-              <button
-                type="button"
-                className="primary-button"
-                onClick={() => navigate("/events")}
-              >
-                Browse More Events
-              </button>
-            </div>
-          </div>
-
-          {mapOpen && hasCoordinates && (
-            <MapModal event={event} onClose={() => setMapOpen(false)} />
-          )}
-        </div>
-      </MainLayout>
-    );
-  }
-
-  /*
-   * ---------------------------------------------------------
-   * REGISTRATION FORM
-   * Left: event details. Right: sticky registration card, so the
-   * form is visible immediately without scrolling past the event.
-   * ---------------------------------------------------------
-   */
-
+  const isLoggedIn = Boolean(getAuthToken());
   const rsvpEvent = isRSVPEvent();
   const showPrice = !rsvpEvent && event.is_paid;
 
-  return (
-    <MainLayout>
-      <div className="registration-page">
-        {/* Error */}
-        {error && (
-          <div className="registration-alert" role="alert">
-            <span>!</span>
-            <p>{error}</p>
+  const eventStart = toMs(event.start_datetime);
+  const lastEnd = timeline.length ? Math.max(...timeline.map((s) => s._end || 0)) : null;
+  const eventEnd = toMs(event.end_datetime) ?? (lastEnd || null);
+  const eventStatus = getStatus(eventStart, eventEnd, now);
+  const registrationClosed = eventStatus === "ended";
+
+  const isPendingPayment = registration?.status === "PENDING_PAYMENT";
+  const isConfirmed = registration?.status === "CONFIRMED";
+
+  const tabs = [
+    { id: "overview", label: "Overview", icon: <Info size={16} /> },
+    { id: "schedule", label: "Timeline", icon: <ListChecks size={16} />, live: liveCount > 0, count: timeline.length },
+    ...(foodMenu.length > 0 ? [{ id: "food", label: "Food", icon: <Utensils size={16} />, count: foodMenu.length }] : []),
+    ...(event.address ? [{ id: "location", label: "Location", icon: <MapPin size={16} /> }] : []),
+  ];
+
+  /* ---------- Right column: success state ---------- */
+  const renderRegistered = () => (
+    <div className="ev-card ev-side-card">
+      <div className={`ev-result ${isPendingPayment ? "ev-result-pending" : "ev-result-ok"}`}>
+        <span className="ev-result-icon">
+          {isPendingPayment ? <CreditCard size={22} /> : <CheckCircle2 size={24} />}
+        </span>
+        <div>
+          <h2>
+            {isPendingPayment
+              ? "Payment pending"
+              : isConfirmed
+                ? rsvpEvent ? "RSVP confirmed" : "You're registered"
+                : "Registration status"}
+          </h2>
+          <p>
+            {isPendingPayment
+              ? "Complete payment to confirm your seat."
+              : isConfirmed
+                ? `See you at ${event.title}.`
+                : registration.status}
+          </p>
+        </div>
+      </div>
+
+      <dl className="ev-facts">
+        <div>
+          <dt>Registration no.</dt>
+          <dd>{registration.registration_number || "—"}</dd>
+        </div>
+        <div>
+          <dt>Status</dt>
+          <dd className={`ev-status ev-status-${String(registration.status).toLowerCase()}`}>
+            {registration.status}
+          </dd>
+        </div>
+        <div>
+          <dt>Amount</dt>
+          <dd>{formatMoney(registration.total_amount, event.currency || "INR")}</dd>
+        </div>
+      </dl>
+
+      {isPendingPayment && (
+        <>
+          <button type="button" className="ev-btn ev-btn-warm" onClick={() => navigate("/payment")}>
+            <CreditCard size={17} /> Pay {formatMoney(registration.total_amount, event.currency || "INR")}
+          </button>
+          <p className="ev-note">Your seat is confirmed only after payment is verified.</p>
+        </>
+      )}
+
+      {isConfirmed && capabilities.ticket === true && ticket && (
+        <div className="ev-ticket">
+          <div className="ev-ticket-info">
+            <span className="ev-ticket-brand">
+              <Ticket size={15} /> Eventora ticket
+            </span>
+            <strong>{ticket.ticket_number}</strong>
+            <small>
+              {formatDate(event.start_datetime)} · {formatTime(event.start_datetime)}
+            </small>
+            {event.venue_name && <small>{event.venue_name}</small>}
           </div>
-        )}
+          <div className="ev-ticket-qr">
+            <QRCodeCanvas
+              value={`EVENTORA:TICKET:${ticket.qr_token}`}
+              size={104}
+              level="H"
+              includeMargin
+            />
+            <small>Scan at entry</small>
+          </div>
+        </div>
+      )}
 
-        <div className="registration-content-grid">
-          {/* LEFT: event details */}
-          <div className="registration-main">
-            {/* Hero */}
-            <div
-              className={`event-hero-card ${event.banner_url ? "has-banner" : ""
-                }`}
-            >
-              <Banner
-                url={event.banner_url}
-                alt={event.title}
-                className="event-hero-image"
-              />
+      {isConfirmed && capabilities.ticket === true && !ticket && (
+        <p className="ev-note">Your ticket could not be loaded. Refresh this page in a moment.</p>
+      )}
 
-              <div className="event-hero-content">
-                <span className="event-type-badge">
-                  {formatEventType(event.event_type)}
-                </span>
+      {isConfirmed && capabilities.ticket === false && !rsvpEvent && (
+        <p className="ev-note">No digital ticket is needed for this event.</p>
+      )}
 
-                <h1>{event.title}</h1>
+      <button type="button" className="ev-btn ev-btn-ghost" onClick={() => navigate("/events")}>
+        <ArrowLeft size={16} /> Browse more events
+      </button>
+    </div>
+  );
 
-                {event.description && (
-                  <p className="event-description">{event.description}</p>
-                )}
+  /* ---------- Right column: registration form ---------- */
+  const renderForm = () => (
+    <form className="ev-card ev-side-card" onSubmit={handleRegister}>
+      <div className="ev-side-head">
+        <h2>{rsvpEvent ? "RSVP for this event" : "Reserve your seat"}</h2>
+        <span className={`ev-price ${showPrice ? "" : "ev-price-free"}`}>
+          {showPrice ? formatMoney(event.price, event.currency || "INR") : "Free"}
+        </span>
+      </div>
 
-                <div className="hero-meta">
-                  <div className="hero-meta-item">
-                    <span>📅</span>
+      <AttendeeProfile />
 
-                    <div>
-                      <small>Date</small>
+      {fields.length > 0 && (
+        <div className="ev-fields">
+          {[...fields]
+            .sort((a, b) => Number(a.display_order || 1) - Number(b.display_order || 1))
+            .map((field) => {
+              const value = fieldValues[field.field_id] ?? "";
+              const type = String(field.field_type || "TEXT").toUpperCase();
+              const options = getFieldOptions(field);
+              const id = `field-${field.field_id}`;
+              const inputType =
+                type === "NUMBER" ? "number"
+                  : type === "EMAIL" ? "email"
+                    : type === "PHONE" ? "tel"
+                      : type === "DATE" ? "date"
+                        : "text";
+              const onChange = (e) => handleFieldChange(field.field_id, e.target.value);
 
-                      <strong>{formatDate(event.start_datetime)}</strong>
-                    </div>
-                  </div>
+              return (
+                <div className="ev-field" key={field.field_id}>
+                  <label htmlFor={id}>
+                    {field.field_name}
+                    {field.is_required && <span className="ev-req">*</span>}
+                  </label>
 
-                  <div className="hero-meta-item">
-                    <span>🕐</span>
-
-                    <div>
-                      <small>Time</small>
-
-                      <strong>
-                        {formatTime(event.start_datetime)}
-                        {event.end_datetime
-                          ? ` - ${formatTime(event.end_datetime)}`
-                          : ""}
-                      </strong>
-                    </div>
-                  </div>
-
-                  {event.venue_name && (
-                    <div className="hero-meta-item">
-                      <span>📍</span>
-
-                      <div>
-                        <small>Venue</small>
-
-                        <strong>{event.venue_name}</strong>
-                      </div>
-                    </div>
+                  {type === "TEXTAREA" ? (
+                    <textarea
+                      id={id}
+                      value={value}
+                      onChange={onChange}
+                      rows={2}
+                      placeholder={`Enter ${field.field_name}`}
+                      required={field.is_required}
+                    />
+                  ) : type === "SELECT" ? (
+                    <select id={id} value={value} onChange={onChange} required={field.is_required}>
+                      <option value="">Select {field.field_name}</option>
+                      {options.map((o, i) => (
+                        <option key={i} value={o}>{o}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      id={id}
+                      type={inputType}
+                      value={value}
+                      onChange={onChange}
+                      placeholder={`Enter ${field.field_name}`}
+                      required={field.is_required}
+                    />
                   )}
                 </div>
-              </div>
-            </div>
+              );
+            })}
+        </div>
+      )}
 
-            {/* Event Information */}
-            <div className="content-card">
-              <div className="section-heading">
-                <h2>Event Information</h2>
-              </div>
+      {error && (
+        <p className="ev-inline-error" role="alert">
+          <AlertCircle size={14} /> {error}
+          <button type="button" onClick={() => setError("")} aria-label="Dismiss error">
+            <X size={14} />
+          </button>
+        </p>
+      )}
 
-              <div className="event-info-list">
-                <div>
-                  <span>Event Type</span>
-                  <strong>{formatEventType(event.event_type)}</strong>
-                </div>
-
-                <div>
-                  <span>Capacity</span>
-                  <strong>{event.capacity} people</strong>
-                </div>
-
-                {event.address && (
-                  <div>
-                    <span>Location</span>
-                    <strong>{event.address}</strong>
-                  </div>
-                )}
-
-                {event.registration_deadline && (
-                  <div>
-                    <span>Registration Deadline</span>
-
-                    <strong>{formatDate(event.registration_deadline)}</strong>
-                  </div>
-                )}
-              </div>
-
-              {hasCoordinates && (
-                <button type="button" className="map-button" onClick={openMap}>
-                  📍 View Event Location
-                </button>
-              )}
-            </div>
-
-            {/* Food Menu */}
-            {foodMenu.length > 0 && (
-              <div className="content-card">
-                <div className="section-heading">
-                  <h2>Food Menu</h2>
-
-                  <p>Available food items for this event.</p>
-                </div>
-
-                <FoodMenuList items={foodMenu} currency={event.currency} />
-              </div>
+      {!isLoggedIn ? (
+        <>
+          <div className="ev-closed">
+            <UserRound size={16} /> Sign in as an attendee to register for this event.
+          </div>
+          <button type="button" className="ev-btn" onClick={() => navigate("/login")}>
+            Sign in
+          </button>
+        </>
+      ) : registrationClosed ? (
+        <div className="ev-closed">
+          <Flag size={16} /> Registration is closed because this event has ended.
+        </div>
+      ) : (
+        <>
+          <button type="submit" className="ev-btn" disabled={submitting}>
+            {submitting ? (
+              <><LoaderCircle size={17} className="ev-spin" /> Processing...</>
+            ) : rsvpEvent ? (
+              <><CalendarCheck size={17} /> Confirm RSVP</>
+            ) : event.is_paid ? (
+              <><CreditCard size={17} /> Register and pay</>
+            ) : (
+              <><CheckCircle2 size={17} /> Complete registration</>
             )}
+          </button>
+
+          {showPrice && (
+            <p className="ev-note">Payment is handled in the next step, after registration.</p>
+          )}
+        </>
+      )}
+    </form>
+  );
+
+  return (
+    <MainLayout>
+      <div className="ev-page">
+        {/* ---------- Hero ---------- */}
+        <section className="ev-hero">
+          <HeroImage url={event.banner_url} alt={event.title} />
+          <div className="ev-hero-shade" />
+
+          <div className="ev-hero-body">
+            <span className="ev-chip">{formatEventType(event.event_type)}</span>
+            <h1>{event.title}</h1>
+
+            <div className="ev-hero-meta">
+              <span><CalendarDays size={15} /> {formatDate(event.start_datetime)}</span>
+              <span>
+                <Clock3 size={15} /> {formatTime(event.start_datetime) || "TBA"}
+                {event.end_datetime ? ` – ${formatTime(event.end_datetime)}` : ""}
+              </span>
+              {event.venue_name && <span><MapPin size={15} /> {event.venue_name}</span>}
+              {event.capacity != null && <span><Users size={15} /> {event.capacity} seats</span>}
+            </div>
           </div>
 
-          {/* RIGHT: sticky registration card */}
-          <aside className="registration-sidebar">
-            <form
-              className="sidebar-card registration-form"
-              onSubmit={handleRegister}
-            >
-              <div className="section-heading">
-                <h2>
-                  {rsvpEvent ? "RSVP for this event" : "Register for this event"}
-                </h2>
+          <LiveStrip event={event} timeline={timeline} now={now} />
+        </section>
 
-                <p>
-                  {fields.length > 0
-                    ? "Fill in the details below."
-                    : "No extra details needed."}
-                </p>
-              </div>
+        {/* ---------- Content ---------- */}
+        <div className="ev-grid">
+          <section className="ev-card ev-main">
+            <div className="ev-tabs" role="tablist">
+              {tabs.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t.id}
+                  className={`ev-tab ${tab === t.id ? "is-active" : ""}`}
+                  onClick={() => setTab(t.id)}
+                >
+                  {t.icon}
+                  <span>{t.label}</span>
+                  {t.live && <span className="ev-live-dot" />}
+                  {!t.live && t.count > 0 && <em>{t.count}</em>}
+                </button>
+              ))}
+            </div>
 
-              {fields.length > 0 && (
-                <div className="dynamic-fields">
-                  {[...fields]
-                    .sort(
-                      (a, b) =>
-                        (a.display_order || 1) - (b.display_order || 1)
-                    )
-                    .map((field) => {
-                      const value = fieldValues[field.field_id] ?? "";
+            <div className="ev-panel" role="tabpanel">
+              {tab === "overview" && (
+                <div className="ev-overview">
+                  {event.description ? (
+                    <p className="ev-desc">{event.description}</p>
+                  ) : (
+                    <p className="ev-desc ev-muted">No description has been added for this event.</p>
+                  )}
 
-                      const fieldType = String(
-                        field.field_type || "TEXT"
-                      ).toUpperCase();
+                  <dl className="ev-facts ev-facts-grid">
+                    <div>
+                      <dt>Type</dt>
+                      <dd>{formatEventType(event.event_type)}</dd>
+                    </div>
+                    <div>
+                      <dt>Capacity</dt>
+                      <dd>{event.capacity ?? "Not specified"}</dd>
+                    </div>
+                    {event.registration_deadline && (
+                      <div>
+                        <dt>Register by</dt>
+                        <dd>{formatDate(event.registration_deadline)}</dd>
+                      </div>
+                    )}
+                    {event.address && (
+                      <div className="ev-span-2">
+                        <dt>Address</dt>
+                        <dd>{event.address}</dd>
+                      </div>
+                    )}
+                  </dl>
 
-                      const options = getFieldOptions(field);
-
-                      const inputType =
-                        fieldType === "NUMBER"
-                          ? "number"
-                          : fieldType === "EMAIL"
-                            ? "email"
-                            : fieldType === "PHONE"
-                              ? "tel"
-                              : fieldType === "DATE"
-                                ? "date"
-                                : "text";
-
-                      const inputId = `field-${field.field_id}`;
-
-                      return (
-                        <div className="registration-field" key={field.field_id}>
-                          <label htmlFor={inputId}>
-                            {field.field_name}
-
-                            {field.is_required && (
-                              <span className="required-star">*</span>
-                            )}
-                          </label>
-
-                          {fieldType === "TEXTAREA" ? (
-                            <textarea
-                              id={inputId}
-                              value={value}
-                              onChange={(e) =>
-                                handleFieldChange(
-                                  field.field_id,
-                                  e.target.value
-                                )
-                              }
-                              placeholder={`Enter ${field.field_name}`}
-                              required={field.is_required}
-                              rows={3}
-                            />
-                          ) : fieldType === "SELECT" ? (
-                            <select
-                              id={inputId}
-                              value={value}
-                              onChange={(e) =>
-                                handleFieldChange(
-                                  field.field_id,
-                                  e.target.value
-                                )
-                              }
-                              required={field.is_required}
-                            >
-                              <option value="">
-                                Select {field.field_name}
-                              </option>
-
-                              {options.map((option, index) => (
-                                <option key={index} value={option}>
-                                  {option}
-                                </option>
-                              ))}
-                            </select>
-                          ) : (
-                            <input
-                              id={inputId}
-                              type={inputType}
-                              value={value}
-                              onChange={(e) =>
-                                handleFieldChange(
-                                  field.field_id,
-                                  e.target.value
-                                )
-                              }
-                              placeholder={`Enter ${field.field_name}`}
-                              required={field.is_required}
-                            />
-                          )}
-                        </div>
-                      );
-                    })}
+                  {hasCoordinates && (
+                    <button type="button" className="ev-btn ev-btn-soft" onClick={() => setMapOpen(true)}>
+                      <MapPin size={16} /> View on map
+                    </button>
+                  )}
                 </div>
               )}
 
-              <div className="registration-total">
-                <span>{rsvpEvent ? "Registration" : "Total"}</span>
-
-                <strong>{showPrice ? formatPrice() : "Free"}</strong>
-              </div>
-
-              {showPrice && (
-                <p className="payment-note">
-                  🔒 Payment is processed securely after registration.
-                </p>
+              {tab === "schedule" && (
+                <SessionTimeline
+                  timeline={timeline}
+                  now={now}
+                  loading={sessionsLoading}
+                  error={sessionsError}
+                />
               )}
 
-              <button
-                type="submit"
-                className="register-submit-button"
-                disabled={submitting}
-              >
-                {submitting
-                  ? "Processing..."
-                  : rsvpEvent
-                    ? "Confirm RSVP"
-                    : event.is_paid
-                      ? "Register & Continue"
-                      : "Complete Registration"}
-              </button>
-            </form>
+              {tab === "food" && <FoodMenuList items={foodMenu} currency={event.currency} />}
+
+              {tab === "location" && (
+                <div className="ev-overview">
+                  <h3 className="ev-venue">{event.venue_name || "Event venue"}</h3>
+                  <p className="ev-desc">{event.address}</p>
+                  {hasCoordinates && (
+                    <button type="button" className="ev-btn ev-btn-soft" onClick={() => setMapOpen(true)}>
+                      <MapPin size={16} /> View on map
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+
+          <aside className="ev-side">
+            {success && registration ? renderRegistered() : renderForm()}
           </aside>
         </div>
 
@@ -1131,6 +1189,32 @@ const EventRegistration = () => {
         )}
       </div>
     </MainLayout>
+  );
+};
+
+/* Hero image with a graceful fallback. */
+const HeroImage = ({ url, alt }) => {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => setFailed(false), [url]);
+
+  if (!url || failed) {
+    return (
+      <div className="ev-hero-fallback">
+        <CalendarCheck size={42} />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      className="ev-hero-img"
+      src={resolveImage(url)}
+      alt={alt || "Event banner"}
+      loading="eager"
+      decoding="async"
+      onError={() => setFailed(true)}
+    />
   );
 };
 

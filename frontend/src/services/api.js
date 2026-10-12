@@ -1197,3 +1197,61 @@ export const getEventFoodMenu = async (eventId) => {
 
   return data;
 };
+
+
+export const getMyProfile = async () => {
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error("Please log in to load your profile.");
+  }
+
+  const response = await fetch(`${API_BASE_URL}/profile/me`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.detail || "Unable to load attendee profile."
+    );
+  }
+
+  return data;
+};
+
+export const updateMyProfile = async (profile) => {
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error("Please log in to update your profile.");
+  }
+
+  const response = await fetch(`${API_BASE_URL}/profile/me`, {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      full_name: profile.full_name,
+      email: profile.email,
+      phone: profile.phone || null,
+    }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.detail || "Unable to update attendee profile."
+    );
+  }
+
+  return data;
+};
