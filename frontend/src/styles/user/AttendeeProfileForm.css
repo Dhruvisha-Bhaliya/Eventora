@@ -1,0 +1,236 @@
+
+/* =========================================================
+   EVENTORA - ATTENDEE PROFILE FORM
+   Icon-only Edit / Save / Cancel buttons
+   ========================================================= */
+
+.attendee-profile-card {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #e5e7eb;
+  border-radius: 15px;
+  background: #ffffff;
+  box-shadow: 0 5px 18px rgba(15, 23, 42, 0.045);
+}
+
+.attendee-profile-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.attendee-profile-heading h2,
+.attendee-profile-heading h3 {
+  min-width: 0;
+  margin: 0;
+  color: #111827;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.profile-edit-button,
+.profile-save-button,
+.profile-cancel-button {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  flex: 0 0 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+/* Edit: neutral indigo */
+.profile-edit-button {
+  background: #eef2ff;
+  border-color: #c7d2fe;
+  color: #4338ca;
+}
+
+.profile-edit-button:hover {
+  background: #e0e7ff;
+  border-color: #a5b4fc;
+  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.12);
+}
+
+/* Save: green */
+.profile-save-button {
+  background: #16a34a;
+  border-color: #15803d;
+  color: #ffffff;
+}
+
+.profile-save-button:hover {
+  background: #15803d;
+  box-shadow: 0 3px 10px rgba(22, 163, 74, 0.18);
+}
+
+/* Cancel: red/neutral */
+.profile-cancel-button {
+  background: #ffffff;
+  border-color: #fecaca;
+  color: #dc2626;
+}
+
+.profile-cancel-button:hover {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.profile-edit-button:active,
+.profile-save-button:active,
+.profile-cancel-button:active {
+  transform: scale(0.96);
+}
+
+.profile-edit-button:focus-visible,
+.profile-save-button:focus-visible,
+.profile-cancel-button:focus-visible {
+  outline: 3px solid rgba(99, 102, 241, 0.3);
+  outline-offset: 3px;
+}
+
+.profile-edit-button:disabled,
+.profile-save-button:disabled,
+.profile-cancel-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.attendee-profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+}
+
+.profile-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.profile-form-field label {
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.profile-form-field input,
+.profile-form-field select,
+.profile-form-field textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 43px;
+  padding: 10px 12px;
+  border: 1px solid #dbe1ea;
+  border-radius: 9px;
+  background: #f8fafc;
+  color: #1f2937;
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+
+.profile-form-field input:disabled,
+.profile-form-field select:disabled,
+.profile-form-field textarea:disabled {
+  background: #f8fafc;
+  color: #475569;
+  opacity: 1;
+  cursor: default;
+}
+
+.profile-form-field input:not(:disabled),
+.profile-form-field select:not(:disabled),
+.profile-form-field textarea:not(:disabled) {
+  background: #ffffff;
+}
+
+.profile-form-field input:focus,
+.profile-form-field select:focus,
+.profile-form-field textarea:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+.profile-form-field textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+
+.profile-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 18px;
+}
+
+.profile-error,
+.profile-success {
+  margin: 12px 0;
+  padding: 11px 13px;
+  border-radius: 9px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.profile-error {
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.profile-success {
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+@media (min-width: 1200px) {
+  .attendee-profile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .attendee-profile-grid .profile-form-field.full-width {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 520px) {
+  .attendee-profile-card {
+    padding: 15px;
+  }
+
+  .attendee-profile-heading h2,
+  .attendee-profile-heading h3 {
+    font-size: 16px;
+  }
+
+  .profile-edit-button,
+  .profile-save-button,
+  .profile-cancel-button {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    flex-basis: 36px;
+  }
+}
