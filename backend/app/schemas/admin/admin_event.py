@@ -26,6 +26,30 @@ class FoodMenuCreate(BaseModel):
         ge=0,
     )
 
+class EventSpeakerAssignmentCreate(BaseModel):
+    speaker_id: int = Field(..., gt=0)
+
+    speaker_role: str = Field(
+        default="SPEAKER",
+        pattern=r"^(SPEAKER|HOST|MENTOR|JUDGE|PANELIST|GUEST)$",
+    )
+
+    display_order: int = Field(default=1, gt=0)
+
+class EventSpeakerDetails(BaseModel):
+    speaker_id: int
+    full_name: str
+    job_title: str | None = None
+    company_name: str | None = None
+    bio: str | None = None
+    expertise: str | None = None
+    profile_image_url: str | None = None
+    linkedin_url: str | None = None
+    speaker_role: str
+    display_order: int
+
+    model_config = ConfigDict(from_attributes=True)
+
 
 class FoodMenuResponse(BaseModel):
     model_config = ConfigDict(
@@ -115,6 +139,10 @@ class EventCreate(BaseModel):
         default_factory=list
     )
 
+    speakers: list[EventSpeakerAssignmentCreate] = Field(
+        default_factory=list
+    )
+
 
 class EventUpdate(BaseModel):
 
@@ -176,6 +204,7 @@ class EventUpdate(BaseModel):
     status: str | None = None
 
     food_menu: list[FoodMenuCreate] | None = None
+    speakers: list[EventSpeakerAssignmentCreate] | None = None
 
 
 class EventResponse(BaseModel):
@@ -229,6 +258,8 @@ class EventResponse(BaseModel):
     food_menu: list[FoodMenuResponse] = Field(
         default_factory=list
     )
+
+    speakers: list[EventSpeakerDetails] = Field(default_factory=list)
 
 
 class EventListResponse(BaseModel):

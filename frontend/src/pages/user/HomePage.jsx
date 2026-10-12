@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import MainLayout from '../../layouts/user/MainLayout';
 import EventCard from '../../components/user/EventCard';
 import { getFeaturedEvents } from '../../services/api';
 import RecommendedEvents from '../../components/user/interests/RecommendedEvents';
 
-const HomePage = ({ onNavigate }) => {
+const HomePage = () => {
+  const navigate = useNavigate();
   const [featuredEvents, setFeaturedEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -17,7 +19,6 @@ const HomePage = ({ onNavigate }) => {
 
         // Map backend API schema to match EventCard expected props
         const formattedEvents = data.map((event) => {
-          // Format date and time display
           let formattedDate = 'TBD';
           if (event.start_datetime) {
             const dateObj = new Date(event.start_datetime);
@@ -28,7 +29,6 @@ const HomePage = ({ onNavigate }) => {
             }) + ' • ' + dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           }
 
-          // Build absolute image URL for backend uploaded banners
           let imageUrl = 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&q=80';
           if (event.banner_url) {
             imageUrl = event.banner_url.startsWith('http')
@@ -61,7 +61,7 @@ const HomePage = ({ onNavigate }) => {
   }, []);
 
   return (
-    <MainLayout activePage="home" onNavigate={onNavigate}>
+    <MainLayout activePage="home" onNavigate={(path) => navigate(`/${path}`)}>
       {/* Hero Section */}
       <section className="hero-section">
         <div className="hero-overlay"></div>
@@ -83,13 +83,14 @@ const HomePage = ({ onNavigate }) => {
           </div>
         </div>
       </section>
+      
       <RecommendedEvents />
 
       {/* Featured Events Section */}
       <section className="section-container">
         <div className="section-header">
           <h2>Featured Events</h2>
-          <button className="view-all-link" onClick={() => onNavigate('events')}>
+          <button className="view-all-link" onClick={() => navigate('/events')}>
             View All →
           </button>
         </div>
@@ -107,7 +108,7 @@ const HomePage = ({ onNavigate }) => {
                 key={event.id}
                 {...event}
                 onRegister={(eventId) => {
-                  onNavigate('register', eventId);
+                  navigate(`/events/${eventId}/register`);
                 }}
               />
             ))}

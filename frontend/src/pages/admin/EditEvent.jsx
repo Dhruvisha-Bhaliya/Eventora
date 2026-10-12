@@ -1,16 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { getCategories, getEventById, updateEvent } from '../../services/api';
+import { getCategories, getSpeakers, getEventById, updateEvent } from '../../services/api';
 import '../../styles/admin/CreateEvent.css';
 
 const EditEvent = ({ eventId, onEventUpdated }) => {
   const [categories, setCategories] = useState([]);
+  const [availableSpeakers, setAvailableSpeakers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [bannerPreview, setBannerPreview] = useState(null);
   const [bannerFile, setBannerFile] = useState(null);
 
-  // Form State initialized to match backend schema
+  // Form State initialized to match backend schema including speakers
   const [formData, setFormData] = useState({
     category_id: '',
     title: '',
@@ -30,6 +31,7 @@ const EditEvent = ({ eventId, onEventUpdated }) => {
     is_paid: false,
     status: 'DRAFT',
     food_menu: [],
+    speakers: [],
   });
 
   // Safely converts ISO datetime string to local 'YYYY-MM-DDTHH:mm' for datetime-local input
@@ -49,12 +51,14 @@ const EditEvent = ({ eventId, onEventUpdated }) => {
     const fetchData = async () => {
       try {
         setFetching(true);
-        const [categoriesData, eventData] = await Promise.all([
+        const [categoriesData, speakersData, eventData] = await Promise.all([
           getCategories(),
+          getSpeakers(false), // Fetch active speakers
           getEventById(eventId),
         ]);
 
         setCategories(categoriesData || []);
+        setAvailableSpeakers(speakersData || []);
 
         if (eventData) {
           setFormData({
@@ -82,6 +86,13 @@ const EditEvent = ({ eventId, onEventUpdated }) => {
                   description: item.description || '',
                   is_vegetarian: Boolean(item.is_vegetarian),
                   price: item.price ? String(item.price) : '0.00',
+                }))
+              : [],
+            speakers: Array.isArray(eventData.speakers)
+              ? eventData.speakers.map((s) => ({
+                  speaker_id: s.speaker_id || '',
+                  speaker_role: s.speaker_role || 'SPEAKER',
+                  display_order: s.display_order || 1,
                 }))
               : [],
           });
@@ -165,6 +176,39 @@ const EditEvent = ({ eventId, onEventUpdated }) => {
     }));
   };
 
+  // Speaker Assignment Handlers
+  const handleAddSpeakerAssignment = () => {
+    setFormData((prev) => ({
+      ...prev,
+      speakers: [
+        ...prev.speakers,
+        {
+          speaker_id: '',
+          speaker_role: 'SPEAKER',
+          display_order: prev.speakers.length + 1,
+        },
+      ],
+    }));
+  };
+
+  const handleSpeakerAssignmentChange = (index, field, value) => {
+    setFormData((prev) => {
+      const updatedSpeakers = [...prev.speakers];
+      updatedSpeakers[index] = {
+        ...updatedSpeakers[index],
+        [field]: field === 'speaker_id' || field === 'display_order' ? (value ? parseInt(value, 10) : '') : value,
+      };
+      return { ...prev, speakers: updatedSpeakers };
+    });
+  };
+
+  const handleRemoveSpeakerAssignment = (index) => {
+    setFormData((prev) => ({
+      ...prev,
+      speakers: prev.speakers.filter((_, i) => i !== index).map((s, idx) => ({ ...s, display_order: idx + 1 })),
+    }));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -184,6 +228,14 @@ const EditEvent = ({ eventId, onEventUpdated }) => {
 
     if (new Date(formData.registration_deadline) > new Date(formData.start_datetime)) {
       setErrorMessage('Registration deadline cannot be after start datetime.');
+      setLoading(false);
+      return;
+    }
+
+    // Check for duplicate speaker assignments
+    const speakerIds = formData.speakers.map(s => s.speaker_id);
+    if (new Set(speakerIds).size !== speakerIds.length) {
+      setErrorMessage("You cannot assign the same speaker multiple times to the same event.");
       setLoading(false);
       return;
     }
@@ -214,6 +266,11 @@ const EditEvent = ({ eventId, onEventUpdated }) => {
         is_vegetarian: Boolean(item.is_vegetarian),
         price: parseFloat(item.price || 0).toFixed(2),
       })),
+      speakers: formData.speakers.map((s) => ({
+        speaker_id: parseInt(s.speaker_id, 10),
+        speaker_role: s.speaker_role,
+        display_order: parseInt(s.display_order, 10) || 1,
+      })),
     };
 
     try {
@@ -227,7 +284,7 @@ const EditEvent = ({ eventId, onEventUpdated }) => {
       }
     } catch (err) {
       console.error('Update failed:', err);
-      setErrorMessage(err.message || 'An error occurred while updating the event.');
+      setErrorMessage(err.response?.data?.detail || err.message || 'An error occurred while updating the event.');
     } finally {
       setLoading(false);
     }
@@ -548,7 +605,7 @@ const EditEvent = ({ eventId, onEventUpdated }) => {
               <div
                 style={{
                   display: 'flex',
-                  justify: 'space-between',
+                  justifyContent: 'space-between',
                   alignItems: 'center',
                   marginBottom: '1rem',
                 }}
@@ -685,6 +742,107 @@ const EditEvent = ({ eventId, onEventUpdated }) => {
               )}
             </div>
 
+            {/* SPEAKERS SECTION */}
+            <div className="form-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                <h3 className="form-section-title" style={{ margin: 0 }}>🎙️ Event Speakers</h3>
+                <button
+                  type="button"
+                  onClick={handleAddSpeakerAssignment}
+                  style={{
+                    padding: '6px 12px',
+                    backgroundColor: '#163b2f',
+                    color: '#fff',
+                    border: 'none',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  + Assign Speaker
+                </button>
+              </div>
+
+              {formData.speakers.length === 0 ? (
+                <p style={{ color: '#6b7280', fontSize: '0.9rem' }}>No speakers assigned yet (optional).</p>
+              ) : (
+                formData.speakers.map((speakerAssignment, index) => (
+                  <div
+                    key={index}
+                    style={{
+                      border: '1px solid #e5e7eb',
+                      borderRadius: '8px',
+                      padding: '12px',
+                      marginBottom: '12px',
+                      backgroundColor: '#f9fafb',
+                    }}
+                  >
+                    <div className="form-group-row">
+                      <div className="form-group" style={{ flex: 2 }}>
+                        <label className="form-label">Select Speaker <span className="required">*</span></label>
+                        <select
+                          className="form-select"
+                          value={speakerAssignment.speaker_id}
+                          onChange={(e) => handleSpeakerAssignmentChange(index, 'speaker_id', e.target.value)}
+                          required
+                        >
+                          <option value="">-- Choose active speaker --</option>
+                          {availableSpeakers.map((sp) => (
+                            <option key={sp.speaker_id} value={sp.speaker_id}>
+                              {sp.full_name} {sp.job_title ? `(${sp.job_title})` : ''}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="form-group" style={{ flex: 1.5 }}>
+                        <label className="form-label">Role <span className="required">*</span></label>
+                        <select
+                          className="form-select"
+                          value={speakerAssignment.speaker_role}
+                          onChange={(e) => handleSpeakerAssignmentChange(index, 'speaker_role', e.target.value)}
+                          required
+                        >
+                          <option value="SPEAKER">SPEAKER</option>
+                          <option value="HOST">HOST</option>
+                          <option value="MENTOR">MENTOR</option>
+                          <option value="JUDGE">JUDGE</option>
+                          <option value="PANELIST">PANELIST</option>
+                          <option value="GUEST">GUEST</option>
+                        </select>
+                      </div>
+
+                      <div className="form-group" style={{ flex: 0.8 }}>
+                        <label className="form-label">Order</label>
+                        <input
+                          type="number"
+                          min="1"
+                          className="form-input"
+                          value={speakerAssignment.display_order}
+                          onChange={(e) => handleSpeakerAssignmentChange(index, 'display_order', e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div style={{ textAlign: 'right' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSpeakerAssignment(index)}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: '#ef4444',
+                          cursor: 'pointer',
+                          fontSize: '0.85rem',
+                        }}
+                      >
+                        🗑️ Remove Assignment
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
             {/* Action Buttons */}
             <div className="form-actions-bar">
               <button type="button" className="btn-cancel" onClick={() => window.history.back()}>
@@ -758,6 +916,25 @@ const EditEvent = ({ eventId, onEventUpdated }) => {
                     <div className="preview-item-value" style={{ color: '#9ca3af' }}>
                       No food items added
                     </div>
+                  )}
+                </div>
+
+                {/* SPEAKERS LIVE PREVIEW */}
+                <div className="preview-item" style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
+                  <div className="preview-item-label">Assigned Speakers ({formData.speakers.length})</div>
+                  {formData.speakers.length > 0 ? (
+                    <ul style={{ paddingLeft: '1.2rem', margin: '4px 0 0 0', fontSize: '0.85rem' }}>
+                      {formData.speakers.map((spItem, idx) => {
+                        const matchedSp = availableSpeakers.find(s => s.speaker_id === Number(spItem.speaker_id));
+                        return (
+                          <li key={idx}>
+                            {matchedSp ? matchedSp.full_name : 'Selected Speaker'} <span style={{ color: '#059669', fontWeight: 600 }}>({spItem.speaker_role})</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <div className="preview-item-value" style={{ color: '#9ca3af' }}>No speakers assigned</div>
                   )}
                 </div>
 
