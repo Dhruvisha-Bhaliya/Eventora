@@ -21,6 +21,8 @@ from app.models.users import User
 from app.models.categories import Category
 from app.models.event_images import EventImage
 from app.models.event_food_menu import EventFoodMenu
+from app.models.event_speaker import EventSpeaker
+from app.models.speaker import Speaker
 
 from app.schemas.admin.admin_event import (
     EventCreate,
@@ -229,6 +231,35 @@ async def create_event(
 
             db.add(food_menu_record)
 
+        for item in event_data_obj.speakers:
+            speaker = (
+                db.query(Speaker)
+                .filter(
+                    Speaker.speaker_id == item.speaker_id,
+                    Speaker.is_active.is_(True),
+                )
+                .first()
+            )
+
+            if speaker is None:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=(
+                        f"Speaker {item.speaker_id} "
+                        "does not exist or is inactive."
+                    ),
+                )
+
+            assignment = EventSpeaker(
+                event_id=event.event_id,
+                speaker_id=item.speaker_id,
+                speaker_role=item.speaker_role,
+                display_order=item.display_order,
+            )
+
+            db.add(assignment)
+
+        # Existing commit stays here
         db.commit()
         db.refresh(event)
 
@@ -365,6 +396,7 @@ def update_event_status(
         "status": event.status,
     }
 
+
 @router.get(
     "/{event_id}",
     response_model=EventResponse,
@@ -374,12 +406,14 @@ def get_event_by_id(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    # 1. Check organizer permission
     if current_user.role != "ORGANIZER":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only organizers can view event details.",
         )
 
+    # 2. Fetch event
     event = (
         db.query(Event)
         .filter(
@@ -395,6 +429,54 @@ def get_event_by_id(
             detail="Event not found or unauthorized.",
         )
 
+    # 3. Fetch food menu for this event
+    food_items = (
+        db.query(EventFoodMenu)
+        .filter(EventFoodMenu.event_id == event.event_id)
+        .order_by(EventFoodMenu.menu_id.asc())
+        .all()
+    )
+
+    event.food_menu = [
+        {
+            "menu_id": food.menu_id,
+            "event_id": food.event_id,
+            "item_name": food.item_name,
+            "food_category": food.food_category,
+            "description": food.description,
+            "is_vegetarian": food.is_vegetarian,
+            "price": food.price,
+        }
+        for food in food_items
+    ]
+
+    # 4. Fetch speakers assigned to this event
+    assignments = (
+        db.query(EventSpeaker, Speaker)
+        .join(
+            Speaker,
+            EventSpeaker.speaker_id == Speaker.speaker_id,
+        )
+        .filter(EventSpeaker.event_id == event.event_id)
+        .order_by(EventSpeaker.display_order.asc())
+        .all()
+    )
+
+    event.speakers = [
+        {
+            "speaker_id": speaker.speaker_id,
+            "full_name": speaker.full_name,
+            "job_title": speaker.job_title,
+            "company_name": speaker.company_name,
+            "bio": speaker.bio,
+            "expertise": speaker.expertise,
+            "profile_image_url": speaker.profile_image_url,
+            "linkedin_url": speaker.linkedin_url,
+            "speaker_role": assignment.speaker_role,
+            "display_order": assignment.display_order,
+        }
+        for assignment, speaker in assignments
+    ]
     return event
 
 
@@ -492,6 +574,7 @@ async def update_event(
             "food_menu",
             None
         )
+        speaker_data = update_data.pop("speakers", None)
 
         for key, value in update_data.items():
             if value is not None:
@@ -543,6 +626,42 @@ async def update_event(
                         ),
                     )
                 )
+        if speaker_data is not None:
+            db.query(EventSpeaker).filter(
+                EventSpeaker.event_id == event.event_id
+            ).delete(synchronize_session=False)
+
+            for item in speaker_data:
+                speaker_id = item["speaker_id"]
+                speaker_role = item.get("speaker_role", "SPEAKER")
+                display_order = item.get("display_order", 1)
+
+                speaker = (
+                    db.query(Speaker)
+                    .filter(
+                        Speaker.speaker_id == speaker_id,
+                        Speaker.is_active.is_(True),
+                    )
+                    .first()
+                )
+
+                if speaker is None:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=(
+                            f"Speaker {speaker_id} "
+                            "does not exist or is inactive."
+                        ),
+                    )
+
+                db.add(
+                    EventSpeaker(
+                        event_id=event.event_id,
+                        speaker_id=speaker_id,
+                        speaker_role=speaker_role,
+                        display_order=display_order,
+                    )
+                )
 
         db.commit()
         db.refresh(event)
@@ -581,6 +700,7 @@ async def update_event(
 )
 def delete_event(
     event_id: int,
+    speaker_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -603,6 +723,21 @@ def delete_event(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Event not found or unauthorized.",
+        )
+
+    assignment = (
+        db.query(EventSpeaker)
+        .filter(
+            EventSpeaker.event_id == event_id,
+            EventSpeaker.speaker_id == speaker_id,
+        )
+        .first()
+    )
+
+    if assignment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Speaker is not assigned to this event.",
         )
 
     if event.banner_url and event.banner_url.startswith("/uploads/"):

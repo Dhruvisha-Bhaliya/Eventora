@@ -15,6 +15,7 @@ import {
 
 import '../../styles/admin/adminDashboard.css';
 
+
 const Sidebar = () => {
 
   const navigate = useNavigate();
@@ -25,6 +26,7 @@ const Sidebar = () => {
     { name: 'Manage Events', path: '/admin/events', icon: Calendar },
     { name: 'Event Sessions', path: '/admin/event-sessions', icon: Calendar },
     { name: 'Event Custom Field', path: '/admin/event-custom-fields', icon: ListOrdered },
+    { name: 'Event Speakers', path: '/admin/event-speakers', icon: ListOrdered },
 
     // { name: 'Participants', path: '/admin/participants', icon: Users },
     // { name: 'Attendance', path: '/admin/attendance', icon: CheckSquare },

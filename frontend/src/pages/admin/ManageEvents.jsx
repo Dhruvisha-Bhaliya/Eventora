@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import '../../styles/admin/EventIcons.css';
 import CreateEvent from './CreateEvent'; // Adjust path if necessary
-import EditEvent from './EditEvent';     // Adjust path to your EditEvent file
+import EditEvent from './EditEvent';    // Adjust path to your EditEvent file
 import '../../styles/admin/ManageEvents.css';
 import { updateEventStatus } from './../../services/api';
 
@@ -120,34 +120,22 @@ const ManageEvents = ({ onEditClick }) => {
 
   const handleToggleStatus = async (evt) => {
     const current = evt.status?.toUpperCase();
+    if (current === 'CANCELLED') return;
 
-    if (current === "CANCELLED") {
-      return;
-    }
-
-    const nextStatus =
-      current === "PUBLISHED"
-        ? "DRAFT"
-        : "PUBLISHED";
+    const nextStatus = current === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
 
     try {
-      await updateEventStatus(
-        evt.event_id,
-        nextStatus
+      await updateEventStatus(evt.event_id, nextStatus); 
+      setEvents((prev) =>
+        prev.map((e) =>
+          e.event_id === evt.event_id ? { ...e, status: nextStatus } : e
+        )
       );
-
-      // Get the latest data from database
-      await fetchEvents();
-
     } catch (err) {
-      console.error("Status update failed:", err);
-
-      alert(
-        err.message ||
-        "Failed to change event status."
-      );
+      alert(err.message || 'Failed to change event status.');
     }
   };
+
   const categoryOptions = Array.from(
     new Set(events.map((evt) => evt.category_name).filter(Boolean))
   );
@@ -225,6 +213,48 @@ const ManageEvents = ({ onEditClick }) => {
     return { date, time };
   };
 
+
+    const handleViewEvent = async (eventId) => {
+        try {
+            setLoading(true);
+            setError(null);
+
+            let token =
+            localStorage.getItem('token') ||
+            sessionStorage.getItem('token') ||
+            localStorage.getItem('access_token') ||
+            sessionStorage.getItem('access_token');
+
+            if (!token) {
+            throw new Error('Authentication token not found.');
+            }
+
+            token = token.replace(/^"(.*)"$/, '$1').trim();
+
+            const response = await axios.get(
+            `${API_BASE_URL}/api/admin/events/${eventId}`,
+            {
+                headers: {
+                Authorization: `Bearer ${token}`,
+                },
+            }
+            );
+
+            setSelectedEvent(response.data);
+            setCurrentView('view');
+        } catch (err) {
+            console.error('Failed to fetch event details:', err);
+
+            setError(
+            err.response?.data?.detail ||
+            err.message ||
+            'Failed to load event details.'
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+
   const getBannerUrl = (event) => {
     const banner = event?.banner_url || event?.image_url || event?.banner || event?.image;
     if (!banner) return DEFAULT_BANNER;
@@ -260,7 +290,7 @@ const ManageEvents = ({ onEditClick }) => {
     );
   }
 
-  // RENDER 3: Event Details View
+  // RENDER 3: Event Details View (Banner on Left, Title/Info on Right, plus Food Menu & Speakers)
   if (currentView === 'view' && selectedEvent) {
     const start = formatDate(selectedEvent.start_datetime);
     const end = formatDate(selectedEvent.end_datetime);
@@ -275,14 +305,14 @@ const ManageEvents = ({ onEditClick }) => {
           <div style={{ display: 'flex', gap: '0.75rem' }}>
             <button
               className="action-btn action-btn-edit"
-              style={{ padding: '0.5rem 1rem', borderRadius: '6px' }}
+              style={{ padding: '0.5rem 1rem', borderRadius: '6px', width: 'auto', height: 'auto' }}
               onClick={() => handleStartEdit(selectedEvent.event_id)}
             >
               ✏️ Edit
             </button>
             <button
               className="action-btn action-btn-delete"
-              style={{ padding: '0.5rem 1rem', borderRadius: '6px' }}
+              style={{ padding: '0.5rem 1rem', borderRadius: '6px', width: 'auto', height: 'auto' }}
               onClick={() => handleDelete(selectedEvent.event_id)}
             >
               🗑️ Delete
@@ -291,24 +321,46 @@ const ManageEvents = ({ onEditClick }) => {
         </div>
 
         {/* Detailed Container Card */}
-        <div className="manage-events-card details-view-card" style={{ padding: '0', overflow: 'hidden' }}>
-          <div className="event-banner-container" style={{ position: 'relative', height: '320px', width: '100%', backgroundColor: '#f3f4f6' }}>
-            <img
-              src={getBannerUrl(selectedEvent)}
-              alt={selectedEvent.title}
-              onError={(e) => {
-                e.target.src = DEFAULT_BANNER;
+        <div className="manage-events-card details-view-card" style={{ padding: '2rem', overflow: 'hidden' }}>
+          
+          {/* Top Split Section: Left Banner Image, Right Event Title & Badges */}
+          <div style={{ display: 'grid', gridTemplateColumns: '380px 1fr', gap: '2rem', alignItems: 'center', marginBottom: '2rem', borderBottom: '1px solid #e5e7eb', paddingBottom: '2rem' }}>
+            
+            {/* Left Side: Crisp Image Banner Container */}
+            <div 
+              style={{ 
+                position: 'relative', 
+                height: '240px', 
+                width: '100%', 
+                backgroundColor: '#111827', 
+                borderRadius: '10px', 
+                overflow: 'hidden',
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                boxShadow: '0 4px 10px rgba(0,0,0,0.08)'
               }}
-              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-            />
-            <div style={{ position: 'absolute', top: '1rem', right: '1rem' }}>
-              {getStatusBadge(selectedEvent.status)}
+            >
+              <img
+                src={getBannerUrl(selectedEvent)}
+                alt={selectedEvent.title}
+                onError={(e) => {
+                  e.target.src = DEFAULT_BANNER;
+                }}
+                style={{ 
+                  width: '100%', 
+                  height: '100%', 
+                  objectFit: 'cover' 
+                }}
+              />
+              <div style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', zIndex: 2 }}>
+                {getStatusBadge(selectedEvent.status)}
+              </div>
             </div>
-          </div>
 
-          <div style={{ padding: '2rem' }}>
-            <div style={{ marginBottom: '1.5rem', borderBottom: '1px solid #e5e7eb', pb: '1.5rem' }}>
-              <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
+            {/* Right Side: Title & Badges */}
+            <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+              <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
                 <span className={`category-badge ${getCategoryBadgeClass(selectedEvent.category_name)}`}>
                   ● {selectedEvent.category_name || 'General'}
                 </span>
@@ -318,67 +370,148 @@ const ManageEvents = ({ onEditClick }) => {
                   </span>
                 )}
               </div>
-              <h1 className="manage-events-title" style={{ fontSize: '2rem', margin: '0.5rem 0' }}>
+              <h1 className="manage-events-title" style={{ fontSize: '2.25rem', margin: '0 0 1rem 0', lineHeight: '1.2' }}>
                 {selectedEvent.title}
               </h1>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
-              <div style={{ background: '#f9fafb', padding: '1.25rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
-                <h4 style={{ margin: '0 0 0.75rem 0', color: '#374151', fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  📅 Date & Time
-                </h4>
-                <div style={{ fontSize: '0.9rem', color: '#4b5563', lineHeight: '1.6' }}>
-                  <p style={{ margin: '0 0 0.5rem 0' }}>
-                    <strong>Start:</strong> {start.date} {start.time && `at ${start.time}`}
-                  </p>
-                  <p style={{ margin: 0 }}>
-                    <strong>End:</strong> {end.date} {end.time && `at ${end.time}`}
-                  </p>
-                </div>
-              </div>
-
-              <div style={{ background: '#f9fafb', padding: '1.25rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
-                <h4 style={{ margin: '0 0 0.75rem 0', color: '#374151', fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  📍 Location & Venue
-                </h4>
-                <div style={{ fontSize: '0.9rem', color: '#4b5563', lineHeight: '1.6' }}>
-                  <p style={{ margin: '0 0 0.5rem 0' }}>
-                    <strong>Venue:</strong> {selectedEvent.venue_name || 'N/A'}
-                  </p>
-                  <p style={{ margin: 0 }}>
-                    <strong>Address:</strong> {selectedEvent.address || 'N/A'}
-                  </p>
-                </div>
-              </div>
-
-              <div style={{ background: '#f9fafb', padding: '1.25rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
-                <h4 style={{ margin: '0 0 0.75rem 0', color: '#374151', fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  🎟️ Registration Details
-                </h4>
-                <div style={{ fontSize: '0.9rem', color: '#4b5563', lineHeight: '1.6' }}>
-                  <p style={{ margin: '0 0 0.5rem 0' }}>
-                    <strong>Capacity:</strong> {selectedEvent.capacity ? `${selectedEvent.capacity} seats` : 'N/A'}
-                  </p>
-                  <p style={{ margin: 0 }}>
-                    <strong>Ticket Price:</strong>{' '}
-                    {selectedEvent.is_paid
-                      ? `${selectedEvent.currency || 'INR'} ${selectedEvent.price}`
-                      : 'Free'}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div style={{ background: '#ffffff', padding: '1.5rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
-              <h3 style={{ marginTop: 0, marginBottom: '0.75rem', fontSize: '1.1rem', color: '#111827' }}>
-                Event Description
-              </h3>
-              <p style={{ color: '#4b5563', lineHeight: '1.7', margin: 0, whitespace: 'pre-line' }}>
-                {selectedEvent.description || 'No description provided for this event.'}
+              <p style={{ color: '#6b7280', fontSize: '0.95rem', margin: 0, lineHeight: '1.5' }}>
+                Review all schedule details, venue information, food menu, speakers, and registration metrics for this event below.
               </p>
             </div>
           </div>
+
+          {/* Bottom Grid: Date, Location, Registration Details */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
+            <div style={{ background: '#f9fafb', padding: '1.25rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+              <h4 style={{ margin: '0 0 0.75rem 0', color: '#374151', fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                📅 Date & Time
+              </h4>
+              <div style={{ fontSize: '0.9rem', color: '#4b5563', lineHeight: '1.6' }}>
+                <p style={{ margin: '0 0 0.5rem 0' }}>
+                  <strong>Start:</strong> {start.date} {start.time && `at ${start.time}`}
+                </p>
+                <p style={{ margin: 0 }}>
+                  <strong>End:</strong> {end.date} {end.time && `at ${end.time}`}
+                </p>
+              </div>
+            </div>
+
+            <div style={{ background: '#f9fafb', padding: '1.25rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+              <h4 style={{ margin: '0 0 0.75rem 0', color: '#374151', fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                📍 Location & Venue
+              </h4>
+              <div style={{ fontSize: '0.9rem', color: '#4b5563', lineHeight: '1.6' }}>
+                <p style={{ margin: '0 0 0.5rem 0' }}>
+                  <strong>Venue:</strong> {selectedEvent.venue_name || 'N/A'}
+                </p>
+                <p style={{ margin: 0 }}>
+                  <strong>Address:</strong> {selectedEvent.address || 'N/A'}
+                </p>
+              </div>
+            </div>
+
+            <div style={{ background: '#f9fafb', padding: '1.25rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+              <h4 style={{ margin: '0 0 0.75rem 0', color: '#374151', fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                🎟️ Registration Details
+              </h4>
+              <div style={{ fontSize: '0.9rem', color: '#4b5563', lineHeight: '1.6' }}>
+                <p style={{ margin: '0 0 0.5rem 0' }}>
+                  <strong>Capacity:</strong> {selectedEvent.capacity ? `${selectedEvent.capacity} seats` : 'N/A'}
+                </p>
+                <p style={{ margin: 0 }}>
+                  <strong>Ticket Price:</strong>{' '}
+                  {selectedEvent.is_paid
+                    ? `${selectedEvent.currency || 'INR'} ${selectedEvent.price}`
+                    : 'Free'}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Description Section */}
+          <div style={{ background: '#ffffff', padding: '1.5rem', borderRadius: '8px', border: '1px solid #e5e7eb', marginBottom: '1.5rem' }}>
+            <h3 style={{ marginTop: 0, marginBottom: '0.75rem', fontSize: '1.1rem', color: '#111827' }}>
+              Event Description
+            </h3>
+            <p style={{ color: '#4b5563', lineHeight: '1.7', margin: 0, whiteSpace: 'pre-line' }}>
+              {selectedEvent.description || 'No description provided for this event.'}
+            </p>
+          </div>
+
+          {/* FOOD MENU SECTION */}
+          {/* <div style={{ background: '#ffffff', padding: '1.5rem', borderRadius: '8px', border: '1px solid #e5e7eb', marginBottom: '1.5rem' }}>
+            <h3 style={{ marginTop: 0, marginBottom: '1rem', fontSize: '1.1rem', color: '#111827', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              🍽️ Food Menu ({selectedEvent.food_menu?.length || 0})
+            </h3>
+            {Array.isArray(selectedEvent.food_menu) && selectedEvent.food_menu.length > 0 ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
+                {selectedEvent.food_menu.map((food, index) => (
+                  <div key={index} style={{ border: '1px solid #e5e7eb', borderRadius: '6px', padding: '1rem', backgroundColor: '#f9fafb' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
+                      <strong style={{ fontSize: '0.95rem', color: '#1f2937' }}>{food.item_name}</strong>
+                      <span style={{ fontSize: '0.8rem', padding: '2px 6px', backgroundColor: '#e0f2fe', color: '#0369a1', borderRadius: '4px' }}>
+                        {food.food_category}
+                      </span>
+                    </div>
+                    {food.description && <p style={{ fontSize: '0.85rem', color: '#6b7280', margin: '0 0 0.5rem 0' }}>{food.description}</p>}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem' }}>
+                      <span style={{ color: food.is_vegetarian ? '#059669' : '#dc2626', fontWeight: 500 }}>
+                        {food.is_vegetarian ? '🟢 Vegetarian' : '🔴 Non-Vegetarian'}
+                      </span>
+                      <span style={{ fontWeight: 600, color: '#374151' }}>
+                        {selectedEvent.currency || 'INR'} {food.price}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p style={{ color: '#6b7280', fontSize: '0.9rem', margin: 0 }}>No food items configured for this event.</p>
+            )}
+          </div> */}
+
+          {/* SPEAKERS SECTION */}
+          {/* <div style={{ background: '#ffffff', padding: '1.5rem', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
+            <h3 style={{ marginTop: 0, marginBottom: '1rem', fontSize: '1.1rem', color: '#111827', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              🎙️ Assigned Speakers ({selectedEvent.speakers?.length || 0})
+            </h3>
+            {Array.isArray(selectedEvent.speakers) && selectedEvent.speakers.length > 0 ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
+                {selectedEvent.speakers.map((sp, index) => (
+                  <div key={index} style={{ border: '1px solid #e5e7eb', borderRadius: '6px', padding: '1rem', backgroundColor: '#f9fafb', display: 'flex', gap: '1rem', alignItems: 'center' }}>
+                    {sp.profile_image_url || sp.image_url ? (
+                      <img 
+                        src={sp.profile_image_url || sp.image_url} 
+                        alt={sp.full_name || 'Speaker'} 
+                        style={{ width: '50px', height: '50px', borderRadius: '50%', objectFit: 'cover' }} 
+                      />
+                    ) : (
+                      <div style={{ width: '50px', height: '50px', borderRadius: '50%', backgroundColor: '#e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.25rem' }}>
+                        👤
+                      </div>
+                    )}
+                    <div style={{ flex: 1 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <strong style={{ fontSize: '0.95rem', color: '#1f2937' }}>{sp.full_name || sp.speaker_name || `Speaker #${sp.speaker_id}`}</strong>
+                        <span style={{ fontSize: '0.75rem', padding: '2px 6px', backgroundColor: '#d1fae5', color: '#065f46', borderRadius: '4px', fontWeight: 600 }}>
+                          {sp.speaker_role}
+                        </span>
+                      </div>
+                      
+                        {sp.job_title && (
+                        <p style={{ fontSize: '0.85rem', color: '#4b5563', margin: '2px 0' }}>
+                            {sp.job_title} {sp.company_name ? `at ${sp.company_name}` : ''}
+                        </p>
+                        )}
+                      <span style={{ fontSize: '0.75rem', color: '#9ca3af' }}>Display Order: {sp.display_order || index + 1}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p style={{ color: '#6b7280', fontSize: '0.9rem', margin: 0 }}>No speakers assigned to this event.</p>
+            )}
+          </div> */}
+
         </div>
       </div>
     );
@@ -513,14 +646,13 @@ const ManageEvents = ({ onEditClick }) => {
                       <td>
                         <div className="action-buttons" style={{ justifyContent: 'center' }}>
                           <button
-                            className={`action-btn ev-action-btn ${evt.status?.toUpperCase() === 'PUBLISHED' ? 'ev-toggle-on' : 'ev-toggle-off'
-                              }`}
+                            className={`action-btn ev-action-btn ${evt.status?.toUpperCase() === 'PUBLISHED' ? 'ev-toggle-on' : 'ev-toggle-off'}`}
                             title={
                               evt.status?.toUpperCase() === 'CANCELLED'
                                 ? 'Cancelled event'
                                 : evt.status?.toUpperCase() === 'PUBLISHED'
-                                  ? 'Published – click to move to Draft'
-                                  : 'Draft – click to Publish'
+                                ? 'Published – click to move to Draft'
+                                : 'Draft – click to Publish'
                             }
                             disabled={evt.status?.toUpperCase() === 'CANCELLED'}
                             onClick={() => handleToggleStatus(evt)}

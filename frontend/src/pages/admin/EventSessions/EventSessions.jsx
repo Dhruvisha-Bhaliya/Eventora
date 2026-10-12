@@ -18,6 +18,10 @@ import {
     createEventSession,
     updateEventSession,
     deleteEventSession,
+    getSpeakers,
+    getSessionSpeakers,
+    saveSessionSpeakers,
+    deleteSessionSpeaker,
 } from '../../../services/api';
 
 import '../../../styles/admin/EventSessions.css';
@@ -52,13 +56,43 @@ const EventSessions = () => {
     const [error, setError] = useState('');
 
 
+    const [availableSpeakers, setAvailableSpeakers] = useState([]);
+    const [sessionSpeakers, setSessionSpeakers] = useState([]);
+    const [loadingSpeakers, setLoadingSpeakers] = useState(false);
+
+
     // ============================================================
     // LOAD EVENTS
     // ============================================================
 
+    
     useEffect(() => {
         loadEvents();
+        loadAvailableSpeakers();
     }, []);
+
+    const loadAvailableSpeakers = async () => {
+        try {
+            setLoadingSpeakers(true);
+
+            const data = await getSpeakers();
+
+            // Supports either an array or { speakers: [...] }
+            const speakerList = Array.isArray(data)
+                ? data
+                : Array.isArray(data?.speakers)
+                    ? data.speakers
+                    : [];
+
+            setAvailableSpeakers(speakerList);
+        } catch (err) {
+            setError(
+                err.message || 'Failed to load speakers.'
+            );
+        } finally {
+            setLoadingSpeakers(false);
+        }
+    };
 
 
     const loadEvents = async () => {
@@ -164,6 +198,7 @@ const EventSessions = () => {
 
         setFormData(emptyForm);
         setEditingSessionId(null);
+        setSessionSpeakers([]);
 
         setMessage('');
         setError('');
@@ -251,6 +286,48 @@ const EventSessions = () => {
         );
     };
 
+
+    const handleSpeakerToggle = (speakerId, checked) => {
+        const id = Number(speakerId);
+
+        setSessionSpeakers((previous) => {
+            if (checked) {
+                if (
+                    previous.some(
+                        (speaker) => speaker.speaker_id === id
+                    )
+                ) {
+                    return previous;
+                }
+
+                return [
+                    ...previous,
+                    {
+                        speaker_id: id,
+                        speaker_role: 'SPEAKER',
+                        display_order: previous.length + 1,
+                    },
+                ];
+            }
+
+            return previous
+                .filter((speaker) => speaker.speaker_id !== id)
+                .map((speaker, index) => ({
+                    ...speaker,
+                    display_order: index + 1,
+                }));
+        });
+    };
+
+    const handleSpeakerRoleChange = (speakerId, role) => {
+        setSessionSpeakers((previous) =>
+            previous.map((speaker) =>
+                speaker.speaker_id === Number(speakerId)
+                    ? { ...speaker, speaker_role: role }
+                    : speaker
+            )
+        );
+    };
 
     // ============================================================
     // SUBMIT
@@ -445,72 +522,73 @@ const EventSessions = () => {
         // ========================================================
 
         try {
-
             setSaving(true);
 
             const sessionData = {
-
-                session_name:
-                    formData.session_name.trim(),
-
-                description:
-                    formData.description.trim(),
-
-                start_datetime:
-                    sessionStart.toISOString(),
-
-                end_datetime:
-                    sessionEnd.toISOString(),
-
-                display_order:
-                    displayOrder,
+                session_name: formData.session_name.trim(),
+                description: formData.description.trim(),
+                start_datetime: sessionStart.toISOString(),
+                end_datetime: sessionEnd.toISOString(),
+                display_order: displayOrder,
             };
 
+            let savedSessionId;
 
             if (editingSessionId) {
-
-                await updateEventSession(
+                const result = await updateEventSession(
                     editingSessionId,
                     sessionData
                 );
 
-                setMessage(
-                    'Event session updated successfully.'
-                );
-
+                savedSessionId =
+                    result?.session?.session_id ??
+                    result?.session_id ??
+                    editingSessionId;
             } else {
-
-                await createEventSession({
-
-                    event_id:
-                        Number(selectedEventId),
-
+                const result = await createEventSession({
+                    event_id: Number(selectedEventId),
                     ...sessionData,
-
                 });
 
-                setMessage(
-                    'Event session created successfully.'
-                );
+                savedSessionId =
+                    result?.session?.session_id ??
+                    result?.session_id;
+
+                if (!savedSessionId) {
+                    throw new Error(
+                        'Session was created, but its ID was not returned. Please reload before assigning speakers.'
+                    );
+                }
             }
 
+            // Save selected speakers for this session.
+            // An empty array removes all current assignments.
+            await saveSessionSpeakers(
+                savedSessionId,
+                sessionSpeakers.map((speaker, index) => ({
+                    speaker_id: Number(speaker.speaker_id),
+                    speaker_role: speaker.speaker_role,
+                    display_order: index + 1,
+                }))
+            );
+
+            setMessage(
+                editingSessionId
+                    ? 'Session and speakers updated successfully.'
+                    : 'Session and speakers created successfully.'
+            );
 
             setFormData(emptyForm);
+            setSessionSpeakers([]);
             setEditingSessionId(null);
 
             await loadSessions(selectedEventId);
-
         } catch (err) {
-
             setError(
-                err.message ||
-                'Failed to save event session.'
+                err.message || 'Failed to save session and speakers.'
             );
-
         } finally {
-
             setSaving(false);
-
         }
     };
 
@@ -519,34 +597,23 @@ const EventSessions = () => {
     // EDIT
     // ============================================================
 
-    const handleEdit = (session) => {
-
-        setEditingSessionId(
-            session.session_id
-        );
+    
+    const handleEdit = async (session) => {
+        setEditingSessionId(session.session_id);
 
         setFormData({
-
-            session_name:
-                session.session_name || '',
-
-            description:
-                session.description || '',
-
-            start_datetime:
-                formatDateTimeForInput(
-                    session.start_datetime
-                ),
-
-            end_datetime:
-                formatDateTimeForInput(
-                    session.end_datetime
-                ),
-
-            display_order:
-                session.display_order || 1,
+            session_name: session.session_name || '',
+            description: session.description || '',
+            start_datetime: formatDateTimeForInput(
+                session.start_datetime
+            ),
+            end_datetime: formatDateTimeForInput(
+                session.end_datetime
+            ),
+            display_order: session.display_order || 1,
         });
 
+        setSessionSpeakers([]);
         setMessage('');
         setError('');
 
@@ -554,6 +621,33 @@ const EventSessions = () => {
             top: 0,
             behavior: 'smooth',
         });
+
+        try {
+            const data = await getSessionSpeakers(
+                session.session_id
+            );
+
+            const assignedSpeakers = Array.isArray(data)
+                ? data
+                : Array.isArray(data?.speakers)
+                    ? data.speakers
+                    : [];
+
+            setSessionSpeakers(
+                assignedSpeakers.map((speaker, index) => ({
+                    speaker_id: Number(speaker.speaker_id),
+                    speaker_role:
+                        speaker.speaker_role || 'SPEAKER',
+                    display_order:
+                        speaker.display_order || index + 1,
+                }))
+            );
+        } catch (err) {
+            setError(
+                err.message ||
+                'Failed to load speakers assigned to this session.'
+            );
+        }
     };
 
 
@@ -566,6 +660,7 @@ const EventSessions = () => {
         setEditingSessionId(null);
 
         setFormData(emptyForm);
+        setSessionSpeakers([]);
 
         setMessage('');
         setError('');
@@ -986,6 +1081,123 @@ const EventSessions = () => {
                                     rows="3"
                                 />
 
+                            </div>
+
+
+                            {/* SPEAKERS / MENTORS / JUDGES */}
+                            <div className="form-group description-field session-speakers-field">
+                                <label className="field-title">
+                                    Assign Speakers / Mentors / Judges
+                                </label>
+                                <p className="speaker-help-text">
+                                    Select the people participating in this session and assign their specific roles.
+                                </p>
+
+                                {loadingSpeakers ? (
+                                    <p className="loading-text">Loading speakers...</p>
+                                ) : availableSpeakers.length === 0 ? (
+                                    <p className="empty-text">
+                                        No speaker profiles found. Create speaker profiles in Speaker Management first.
+                                    </p>
+                                ) : (
+                                    <div className="session-speakers-container">
+                                        {/* Speaker Selection Dropdown / Selector List */}
+                                        <div className="speaker-select-wrapper">
+                                            <select
+                                                className="master-speaker-select"
+                                                defaultValue=""
+                                                onChange={(e) => {
+                                                    const selectedId = Number(e.target.value);
+                                                    if (!selectedId) return;
+                                                    
+                                                    // Check if already added
+                                                    const exists = sessionSpeakers.some(item => item.speaker_id === selectedId);
+                                                    if (!exists) {
+                                                        handleSpeakerToggle(selectedId, true); // Adds speaker with default role
+                                                    }
+                                                    e.target.value = ""; // Reset dropdown
+                                                }}
+                                            >
+                                                <option value="" disabled>
+                                                    + Add a speaker, mentor, or judge...
+                                                </option>
+                                                {availableSpeakers.map((speaker) => {
+                                                    const speakerId = Number(speaker.speaker_id);
+                                                    const isAlreadySelected = sessionSpeakers.some(item => item.speaker_id === speakerId);
+                                                    
+                                                    return (
+                                                        <option 
+                                                            key={speakerId} 
+                                                            value={speakerId}
+                                                            disabled={isAlreadySelected}
+                                                        >
+                                                            {speaker.full_name} {isAlreadySelected ? "(Already Added)" : ""}
+                                                        </option>
+                                                    );
+                                                })}
+                                            </select>
+                                        </div>
+
+                                        {/* List of Assigned Speakers with their Role Dropdowns */}
+                                        <div className="assigned-speakers-list">
+                                            {sessionSpeakers.length === 0 ? (
+                                                <div className="no-speakers-assigned">
+                                                    No speakers assigned to this session yet. Choose one from the dropdown above.
+                                                </div>
+                                            ) : (
+                                                sessionSpeakers.map((assignment) => {
+                                                    const speakerData = availableSpeakers.find(
+                                                        (s) => Number(s.speaker_id) === Number(assignment.speaker_id)
+                                                    );
+                                                    if (!speakerData) return null;
+
+                                                    return (
+                                                        <div key={assignment.speaker_id} className="assigned-speaker-card">
+                                                            <div className="speaker-info">
+                                                                <span className="speaker-name-text">
+                                                                    {speakerData.full_name}
+                                                                </span>
+                                                            </div>
+
+                                                            <div className="speaker-action-group">
+                                                                <select
+                                                                    className="role-dropdown"
+                                                                    value={assignment.speaker_role}
+                                                                    onChange={(e) =>
+                                                                        handleSpeakerRoleChange(
+                                                                            assignment.speaker_id,
+                                                                            e.target.value
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <option value="SPEAKER">Speaker</option>
+                                                                    <option value="HOST">Host</option>
+                                                                    <option value="MENTOR">Mentor</option>
+                                                                    <option value="JUDGE">Judge</option>
+                                                                    <option value="PANELIST">Panelist</option>
+                                                                    <option value="GUEST">Guest</option>
+                                                                </select>
+
+                                                                <button
+                                                                    type="button"
+                                                                    className="remove-speaker-btn"
+                                                                    onClick={() => handleSpeakerToggle(assignment.speaker_id, false)}
+                                                                    title="Remove speaker"
+                                                                >
+                                                                    &times;
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+
+                                <p className="selected-count">
+                                    Total assigned: <strong>{sessionSpeakers.length}</strong>
+                                </p>
                             </div>
 
 

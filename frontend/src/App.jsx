@@ -22,6 +22,7 @@ import Contact from './pages/user/Contact';
 import EventSessions from './pages/admin/EventSessions/EventSessions';
 import EventCustomFields from './pages/admin/EventCustomFields';
 import AttendanceScanner from './pages/admin/AttendanceScanner';
+import SpeakerManagement from './pages/admin/ManageSpeaker';
 
 function App() {
   return (
@@ -59,6 +60,11 @@ function App() {
         <Route
           path="event-sessions"
           element={<EventSessions />}
+        />
+
+        <Route
+            path="event-speakers"
+            element={<SpeakerManagement />}
         />
         <Route
           path="event-custom-fields"

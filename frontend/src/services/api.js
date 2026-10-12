@@ -1197,3 +1197,266 @@ export const getEventFoodMenu = async (eventId) => {
 
   return data;
 };
+
+const SPEAKER_API = `${API_BASE_URL}/api/admin/speakers`;
+
+export const getSpeakers = async (includeInactive = false) => {
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error("Please login first.");
+  }
+
+  const response = await fetch(
+    `${SPEAKER_API}?include_inactive=${includeInactive}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.detail || "Failed to load speakers."
+    );
+  }
+
+  return data;
+};
+
+export const getSpeakerById = async (speakerId) => {
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error("Please login first.");
+  }
+
+  if (!speakerId) {
+    throw new Error("Speaker ID is required.");
+  }
+
+  const response = await fetch(
+    `${SPEAKER_API}/${speakerId}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.detail || "Failed to load speaker."
+    );
+  }
+
+  return data;
+};
+
+export const createSpeaker = async (speakerData) => {
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error("Please login first.");
+  }
+
+  if (!speakerData || !speakerData.full_name?.trim()) {
+    throw new Error("Speaker name is required.");
+  }
+
+  const response = await fetch(SPEAKER_API, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(speakerData),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.detail || "Failed to create speaker."
+    );
+  }
+
+  return data;
+};
+
+export const updateSpeaker = async (speakerId, speakerData) => {
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error("Please login first.");
+  }
+
+  if (!speakerId) {
+    throw new Error("Speaker ID is required.");
+  }
+
+  const response = await fetch(
+    `${SPEAKER_API}/${speakerId}`,
+    {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(speakerData),
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.detail || "Failed to update speaker."
+    );
+  }
+
+  return data;
+};
+
+export const deleteSpeaker = async (speakerId) => {
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error("Please login first.");
+  }
+
+  if (!speakerId) {
+    throw new Error("Speaker ID is required.");
+  }
+
+  const response = await fetch(
+    `${SPEAKER_API}/${speakerId}`,
+    {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.detail || "Failed to delete speaker."
+    );
+  }
+
+  return data;
+};
+
+
+
+/**
+ * Get speakers assigned to an event session
+ */
+export const getSessionSpeakers = async (sessionId) => {
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error('You are not logged in.');
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/event-sessions/${sessionId}/speakers`,
+    {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.detail || 'Failed to fetch session speakers.'
+    );
+  }
+
+  return data;
+};
+
+
+/**
+ * Save speakers assigned to an event session
+ */
+export const saveSessionSpeakers = async (
+  sessionId,
+  speakers
+) => {
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error('You are not logged in.');
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/event-sessions/${sessionId}/speakers`,
+    {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        speakers: speakers,
+      }),
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.detail || 'Failed to save session speakers.'
+    );
+  }
+
+  return data;
+};
+
+
+export const deleteSessionSpeaker = async (
+  sessionId,
+  speakerId
+) => {
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error('You are not logged in.');
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/event-sessions/${sessionId}/speakers/${speakerId}`,
+    {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.detail || 'Failed to remove speaker from session.'
+    );
+  }
+
+  return data;
+};
