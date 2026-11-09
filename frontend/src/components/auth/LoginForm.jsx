@@ -36,6 +36,14 @@ const LoginForm = ({ onSwitchToRegister }) => {
             password: formData.password,
             });
 
+             localStorage.removeItem('token');
+            localStorage.removeItem('access_token');
+            localStorage.removeItem('user');
+
+            sessionStorage.removeItem('token');
+            sessionStorage.removeItem('access_token');
+            sessionStorage.removeItem('user');
+
             // Save token based on Remember Me
             if (formData.rememberMe) {
                 localStorage.setItem('access_token', data.access_token);

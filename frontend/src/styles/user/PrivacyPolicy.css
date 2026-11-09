@@ -1,0 +1,153 @@
+.privacy-policy-page {
+  min-height: 100vh;
+  background: #f8fafc;
+}
+
+.policy-container {
+  width: 100%;
+}
+
+/* Hero */
+
+.policy-hero {
+  padding: 70px 24px 65px;
+  background: #ffffff;
+  border-bottom: 1px solid #e8edf2;
+}
+
+.policy-hero-content {
+  width: min(850px, 100%);
+  margin: 0 auto;
+  text-align: center;
+}
+
+.policy-label {
+  display: inline-block;
+  margin-bottom: 15px;
+  padding: 6px 12px;
+
+  border-radius: 20px;
+
+  background: #fff7e8;
+  color: #d97706;
+
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.policy-hero h1 {
+  margin: 0 0 16px;
+
+  color: #172033;
+
+  font-size: 42px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.policy-hero p {
+  max-width: 680px;
+  margin: 0 auto 18px;
+
+  color: #64748b;
+
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+.policy-updated {
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+/* Content */
+
+.policy-content {
+  width: min(850px, calc(100% - 40px));
+  margin: 40px auto 70px;
+
+  padding: 40px;
+
+  border: 1px solid #e5eaf0;
+  border-radius: 16px;
+
+  background: #ffffff;
+
+  box-shadow: 0 8px 25px rgba(15, 23, 42, 0.04);
+}
+
+.policy-section {
+  padding-bottom: 30px;
+  margin-bottom: 30px;
+
+  border-bottom: 1px solid #edf0f4;
+}
+
+.policy-section:last-child {
+  padding-bottom: 0;
+  margin-bottom: 0;
+  border-bottom: none;
+}
+
+.policy-section h2 {
+  margin: 0 0 13px;
+
+  color: #172033;
+
+  font-size: 20px;
+  font-weight: 750;
+}
+
+.policy-section p {
+  margin: 0 0 12px;
+
+  color: #64748b;
+
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.policy-section p:last-child {
+  margin-bottom: 0;
+}
+
+.policy-section ul {
+  margin: 10px 0 0;
+  padding-left: 22px;
+}
+
+.policy-section li {
+  margin-bottom: 9px;
+
+  color: #64748b;
+
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* Responsive */
+
+@media (max-width: 700px) {
+  .policy-hero {
+    padding: 50px 20px;
+  }
+
+  .policy-hero h1 {
+    font-size: 32px;
+  }
+
+  .policy-hero p {
+    font-size: 14px;
+  }
+
+  .policy-content {
+    width: calc(100% - 24px);
+    margin: 25px auto 45px;
+    padding: 25px 20px;
+  }
+
+  .policy-section h2 {
+    font-size: 18px;
+  }
+}

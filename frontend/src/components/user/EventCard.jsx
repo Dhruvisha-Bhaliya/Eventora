@@ -12,6 +12,9 @@ const EventCard = ({
   category,
   categoryColor,
   price,
+  isRegistered = false,
+  isFavourite,
+  onFavourite,
 }) => {
 
   const navigate = useNavigate();
@@ -33,11 +36,33 @@ const EventCard = ({
         />
 
         <button
+          type="button"
           className="favorite-btn"
-          aria-label="Save Event"
+          onClick={(e) => {
+            e.stopPropagation();
+            onFavourite({
+              id,
+              title,
+              date,
+              location,
+              category,
+              categoryColor,
+              image,
+              price,
+            });
+          }}
+          aria-label={
+            isFavourite
+              ? 'Remove from favourites'
+              : 'Add to favourites'
+          }
+          style={{
+            color: isFavourite ? '#dc2626' : '#475569',
+          }}
         >
-          ♡
+          {isFavourite ? '♥' : '♡'}
         </button>
+
 
       </div>
 
@@ -73,12 +98,12 @@ const EventCard = ({
         )}
 
 
-        <button
+         <button
           type="button"
           className="register-event-btn"
           onClick={handleRegister}
         >
-          Register Now
+          {isRegistered ? 'Already Registered' : 'Register Now'}
         </button>
 
       </div>

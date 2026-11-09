@@ -2,15 +2,14 @@ import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
+  Layers,
   Calendar,
+  Clock,
+  SlidersHorizontal,
+  Mic,
   Users,
-  CheckSquare,
-  Bell,
-  BarChart3,
-  User,
-  LogOut,
-  Tag,
-  ListOrdered
+  UserCircle,
+  LogOut
 } from 'lucide-react';
 
 import '../../styles/admin/adminDashboard.css';
@@ -22,17 +21,17 @@ const Sidebar = () => {
 
   const navItems = [
     { name: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
-    { name: 'Categories', path: '/admin/categories', icon: Tag },
+    { name: 'Categories', path: '/admin/categories', icon: Layers },
     { name: 'Manage Events', path: '/admin/events', icon: Calendar },
-    { name: 'Event Sessions', path: '/admin/event-sessions', icon: Calendar },
-    { name: 'Event Custom Field', path: '/admin/event-custom-fields', icon: ListOrdered },
-    { name: 'Event Speakers', path: '/admin/event-speakers', icon: ListOrdered },
+    { name: 'Event Sessions', path: '/admin/event-sessions', icon: Clock },
+    { name: 'Event Custom Field', path: '/admin/event-custom-fields', icon: SlidersHorizontal },
+    { name: 'Event Speakers', path: '/admin/event-speakers', icon: Mic },
 
-    // { name: 'Participants', path: '/admin/participants', icon: Users },
+    { name: 'Participants', path: '/admin/participants', icon: Users },
     // { name: 'Attendance', path: '/admin/attendance', icon: CheckSquare },
     // { name: 'Notifications', path: '/admin/notifications', icon: Bell },
     // { name: 'Reports', path: '/admin/reports', icon: BarChart3 },
-    { name: 'Profile', path: '/admin/profile', icon: User },
+    { name: 'Profile', path: '/admin/profile', icon: UserCircle },
 
   ];
 

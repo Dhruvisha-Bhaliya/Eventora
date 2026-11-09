@@ -15,8 +15,12 @@ const Header = () => {
     sessionStorage.getItem('access_token');
 
   const handleLogout = () => {
+    localStorage.removeItem('token');
     localStorage.removeItem('access_token');
+    sessionStorage.removeItem('token');
     sessionStorage.removeItem('access_token');
+
+     window.dispatchEvent(new Event('authChange'));
 
     setShowProfileMenu(false);
 
@@ -97,12 +101,7 @@ const Header = () => {
             {/* Right Actions */}
             <div className="header-actions">
 
-            <button
-                className="search-icon-btn"
-                aria-label="Search"
-            >
-                🔍
-            </button>
+
 
             {!isLoggedIn ? (
                 <>
@@ -148,11 +147,18 @@ const Header = () => {
                         to="/profile"
                         onClick={() => setShowProfileMenu(false)}
                     >
-                        👤 My Profile
+                        ♟ My Profile
                     </Link>
 
                     <Link
-                        to="/my-registrations"
+                        to="/favourite"
+                        onClick={() => setShowProfileMenu(false)}
+                        >
+                        ❤️ Favourite Events
+                    </Link>
+
+                    <Link
+                        to="/my-registration"
                         onClick={() => setShowProfileMenu(false)}
                     >
                         🎟️ My Registrations

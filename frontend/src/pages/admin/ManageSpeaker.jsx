@@ -67,7 +67,7 @@ const ManageSpeakers = ({ onEditClick }) => {
   }, []);
 
   const handleDelete = async (speakerId) => {
-    if (!window.confirm('Are you sure you want to deactivate/delete this speaker?')) return;
+    if (!window.confirm('Are you sure you want to permanently delete this speaker?')) return;
 
     try {
       let token =
@@ -84,15 +84,19 @@ const ManageSpeakers = ({ onEditClick }) => {
         },
       });
       
-      setSpeakers((prev) =>
-        prev.map((s) => (s.speaker_id === speakerId ? { ...s, is_active: false } : s))
-      );
+      // Remove deleted speaker from local state list instantly
+      setSpeakers((prev) => prev.filter((s) => s.speaker_id !== speakerId));
 
       if (currentView === 'view') {
         setCurrentView('list');
+        setSelectedSpeaker(null);
       }
     } catch (err) {
-      alert(err.response?.data?.detail || 'Failed to delete speaker.');
+      console.error('Delete speaker error:', err);
+      const errorMsg =
+        err.response?.data?.detail ||
+        'Failed to delete speaker. Please try again.';
+      alert(errorMsg);
     }
   };
 

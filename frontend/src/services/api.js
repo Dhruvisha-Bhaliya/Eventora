@@ -1358,3 +1358,205 @@ export const updateMyProfile = async (profile) => {
   return data;
 };
 
+
+/* ================= PAYMENT APIs ================= */
+
+// Create a payment
+export const initiatePayment = async (registrationId, paymentMethod) => {
+  const token = getAuthToken();
+
+  const response = await axios.post(
+    `${API_BASE_URL}/api/payments/initiate`,
+    {
+      registration_id: registrationId,
+      payment_method: paymentMethod,
+    },
+    {
+      headers: token
+        ? { Authorization: `Bearer ${token}` }
+        : {},
+    }
+  );
+
+  return response.data;
+};
+
+// Complete a MOCK payment for local testing only
+export const completeMockPayment = async (paymentId, outcome) => {
+  const token = getAuthToken();
+
+  const response = await axios.post(
+    `${API_BASE_URL}/api/payments/${paymentId}/mock-complete`,
+    { outcome },
+    {
+      headers: token
+        ? { Authorization: `Bearer ${token}` }
+        : {},
+    }
+  );
+
+  return response.data;
+};
+
+// Get payment status
+export const getPaymentStatus = async (paymentId) => {
+  const token = getAuthToken();
+
+  const response = await axios.get(
+    `${API_BASE_URL}/api/payments/${paymentId}`,
+    {
+      headers: token
+        ? { Authorization: `Bearer ${token}` }
+        : {},
+    }
+  );
+
+  return response.data;
+};
+
+// Get the ticket after successful payment
+export const getRegistrationTicket = async (registrationId) => {
+  const token = getAuthToken();
+
+  const response = await axios.get(
+    `${API_BASE_URL}/api/payments/registration/${registrationId}/ticket`,
+    {
+      headers: token
+        ? { Authorization: `Bearer ${token}` }
+        : {},
+    }
+  );
+
+  return response.data;
+};
+
+// Cancel registration before the cancellation deadline
+export const cancelRegistration = async (registrationId) => {
+  const token = getAuthToken();
+
+  const response = await axios.post(
+    `${API_BASE_URL}/api/payments/registration/${registrationId}/cancel`,
+    {},
+    {
+      headers: token
+        ? { Authorization: `Bearer ${token}` }
+        : {},
+    }
+  );
+
+  return response.data;
+};
+
+
+// Add or verify this function exists in src/services/api.js
+export const createTicket = async (registrationId) => {
+  const token = getAuthToken();
+  const response = await fetch(`${API_BASE_URL}/tickets/registration/${registrationId}`, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${token}`,
+      "Content-Type": "application/json"
+    }
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.detail || "Failed to create ticket");
+  }
+  return response.json();
+};
+
+export const getMyRegistrations = async () => {
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error("Please login first.");
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/registrations/my`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.detail || "Failed to fetch your registrations."
+    );
+  }
+
+  return data;
+};
+
+export const getAdminDashboard = async (period = '30d') => {
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error('You are not logged in.');
+  }
+
+  try {
+    const response = await axios.get(
+      `${API_BASE_URL}/api/admin/dashboard`,
+      {
+        params: {
+          period,
+        },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      }
+    );
+
+    return response.data;
+  } catch (error) {
+    console.error(
+      'Failed to fetch admin dashboard:',
+      error.response?.data || error
+    );
+
+    throw new Error(
+      error.response?.data?.detail ||
+        'Failed to load admin dashboard.'
+    );
+  }
+};
+
+// ============================================================
+// ADMIN - PARTICIPANTS
+// ============================================================
+
+export const getAdminParticipants = async () => {
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error('You are not logged in.');
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/registrations/admin/all`,
+    {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.detail || 'Failed to fetch participants.'
+    );
+  }
+
+  return data;
+};
