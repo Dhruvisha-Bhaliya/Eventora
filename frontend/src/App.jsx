@@ -23,6 +23,17 @@ import EventSessions from './pages/admin/EventSessions/EventSessions';
 import EventCustomFields from './pages/admin/EventCustomFields';
 import AttendanceScanner from './pages/admin/AttendanceScanner';
 import SpeakerManagement from './pages/admin/ManageSpeaker';
+import PaymentCheckout from './pages/user/PaymentCheckout';
+import MyRegistration from './pages/user/MyRegistration';
+import HelpCenter from './pages/user/HelpCenter';
+import FAQs from './pages/user/FAQs';
+import EventSupport from './pages/user/EventSupport';
+import PrivacyPolicy from './pages/user/PrivacyPolicy';
+import TermsOfService from './pages/user/TermsOfService';
+import CookiePolicy from './pages/user/CookiePolicy';
+import About from './pages/user/About';
+import Favourite from './pages/user/Favourite';
+import CreateEvent from './pages/admin/CreateEvent';
 
 function App() {
   return (
@@ -41,22 +52,52 @@ function App() {
       <Route path="*" element={<HomePage />} />
       <Route path="/interests" element={<InterestsPage />} />
       <Route path="/recommended" element={<RecommendedPage />} />
+      <Route path="/about" element={<About />} />
       <Route
         path="/events/:eventId/register"
         element={<EventRegistration />}
       />
+      <Route
+        path="/my-registration"
+        element={<MyRegistration />}
+      />
+
+      <Route path="/payment" element={<PaymentCheckout />} />
+
+      {/* Support Pages */}
+        <Route
+        path="/help-center"
+        element={<HelpCenter />}
+        />
+
+        <Route
+        path="/faqs"
+        element={<FAQs />}
+        />
+
+        <Route
+        path="/event-support"
+        element={<EventSupport />}
+        />
+
+        <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+        <Route path="/terms-of-service" element={<TermsOfService />} />
+        <Route path="/cookie-policy" element={<CookiePolicy />} />
+        <Route path="/favourite" element={<Favourite/>}/>
 
       {/* Admin Roles */}
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<Navigate to="/admin/dashboard" replace />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="events" element={<ManageEvents />} />
-        <Route path="participants" element={<Participants />} />
+        <Route path="participants" element={<Participants/>}/>
         <Route path="attendance" element={<Attendance />} />
         <Route path="notifications" element={<Notifications />} />
         <Route path="reports" element={<Reports />} />
         <Route path="profile" element={<AdminProfile />} />
         <Route path="categories" element={<ManageCategories />} />
+        <Route path="events/create" element={<CreateEvent />} />
+        
         <Route
           path="event-sessions"
           element={<EventSessions />}
@@ -75,6 +116,8 @@ function App() {
         path="/admin/attendance/scanner"
         element={<AttendanceScanner />}
       />
+      
+
     </Routes>
   );
 }

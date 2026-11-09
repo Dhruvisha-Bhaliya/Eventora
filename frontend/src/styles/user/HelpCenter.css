@@ -1,0 +1,362 @@
+.help-center-page {
+  min-height: 100vh;
+  background: #f8fafc;
+  color: #172033;
+}
+
+
+/* ==================================================
+   HERO
+================================================== */
+
+.help-hero {
+  padding: 90px 24px 110px;
+  background:
+    radial-gradient(
+      circle at 15% 20%,
+      rgba(255, 165, 80, 0.18),
+      transparent 30%
+    ),
+    radial-gradient(
+      circle at 85% 70%,
+      rgba(52, 211, 153, 0.14),
+      transparent 30%
+    ),
+    linear-gradient(135deg, #172033 0%, #24344d 100%);
+  color: white;
+}
+
+.help-hero-content {
+  width: min(850px, 100%);
+  margin: 0 auto;
+  text-align: center;
+}
+
+.help-eyebrow {
+  display: inline-block;
+  margin-bottom: 18px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: #ffad5a;
+}
+
+.help-hero h1 {
+  margin: 0;
+  font-size: clamp(42px, 7vw, 76px);
+  line-height: 1.05;
+  font-weight: 800;
+}
+
+.help-hero h1 span {
+  color: #ffad5a;
+}
+
+.help-hero p {
+  max-width: 650px;
+  margin: 25px auto 35px;
+  color: #cbd5e1;
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+
+/* ==================================================
+   SEARCH
+================================================== */
+
+.help-search {
+  display: flex;
+  align-items: center;
+  width: min(680px, 100%);
+  margin: 0 auto;
+  padding: 7px 10px 7px 20px;
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+
+.help-search-icon {
+  margin-right: 12px;
+  font-size: 27px;
+  color: #64748b;
+}
+
+.help-search input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #172033;
+  font-size: 16px;
+}
+
+.help-search input::placeholder {
+  color: #94a3b8;
+}
+
+.help-search button {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #64748b;
+  cursor: pointer;
+  font-size: 20px;
+}
+
+
+/* ==================================================
+   CONTENT
+================================================== */
+
+.help-content {
+  width: min(1200px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 90px 0;
+}
+
+.help-section-heading {
+  margin-bottom: 45px;
+  text-align: center;
+}
+
+.help-section-heading > span {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: #f59e0b;
+}
+
+.help-section-heading h2 {
+  margin: 12px 0;
+  font-size: 38px;
+  color: #172033;
+}
+
+.help-section-heading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 16px;
+}
+
+
+/* ==================================================
+   CATEGORY GRID
+================================================== */
+
+.help-category-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+.help-category-card {
+  padding: 30px;
+  background: white;
+  border: 1px solid #e8edf3;
+  border-radius: 18px;
+  box-shadow: 0 8px 25px rgba(15, 23, 42, 0.05);
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.help-category-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.1);
+}
+
+.help-category-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 20px;
+  border-radius: 14px;
+  background: #fff4e8;
+  font-size: 27px;
+}
+
+.help-category-card h3 {
+  margin: 0 0 10px;
+  font-size: 21px;
+}
+
+.help-category-card > p {
+  min-height: 70px;
+  margin: 0 0 18px;
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.help-category-card ul {
+  padding: 0;
+  margin: 0 0 22px;
+  list-style: none;
+}
+
+.help-category-card li {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: #475569;
+  font-size: 14px;
+}
+
+.help-category-card li span {
+  color: #f59e0b;
+  font-weight: 800;
+}
+
+.help-category-card button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 12px 15px;
+  border: none;
+  border-radius: 10px;
+  background: #172033;
+  color: white;
+  cursor: pointer;
+  font-weight: 700;
+  transition: background 0.2s ease;
+}
+
+.help-category-card button:hover {
+  background: #f59e0b;
+}
+
+
+/* ==================================================
+   NO RESULTS
+================================================== */
+
+.help-no-results {
+  grid-column: 1 / -1;
+  padding: 70px 30px;
+  background: white;
+  border-radius: 18px;
+  text-align: center;
+}
+
+.help-no-results > div {
+  font-size: 42px;
+}
+
+.help-no-results h3 {
+  margin: 15px 0 8px;
+  font-size: 24px;
+}
+
+.help-no-results p {
+  max-width: 500px;
+  margin: 0 auto 25px;
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.help-no-results button {
+  padding: 12px 22px;
+  border: none;
+  border-radius: 10px;
+  background: #f59e0b;
+  color: white;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+
+/* ==================================================
+   QUICK HELP
+================================================== */
+
+.quick-help-section {
+  padding: 0 20px 90px;
+}
+
+.quick-help-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 30px;
+  width: min(1100px, 100%);
+  margin: 0 auto;
+  padding: 45px;
+  border-radius: 22px;
+  background: #172033;
+  color: white;
+}
+
+.quick-help-label {
+  color: #ffad5a;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.quick-help-content h2 {
+  margin: 10px 0;
+  font-size: 30px;
+}
+
+.quick-help-content p {
+  max-width: 650px;
+  margin: 0;
+  color: #cbd5e1;
+  line-height: 1.6;
+}
+
+.quick-help-content button {
+  flex-shrink: 0;
+  padding: 14px 22px;
+  border: none;
+  border-radius: 10px;
+  background: #f59e0b;
+  color: white;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.quick-help-content button span {
+  margin-left: 8px;
+}
+
+
+/* ==================================================
+   RESPONSIVE
+================================================== */
+
+@media (max-width: 950px) {
+  .help-category-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .help-hero {
+    padding: 65px 20px 80px;
+  }
+
+  .help-category-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .help-content {
+    width: min(100% - 30px, 600px);
+    padding: 60px 0;
+  }
+
+  .quick-help-content {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 30px;
+  }
+
+  .quick-help-content button {
+    width: 100%;
+  }
+}

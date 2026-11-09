@@ -13,6 +13,8 @@ from app.models.event_food_menu import EventFoodMenu
 from app.models.user_interests import UserInterest
 from app.models.speaker import Speaker
 from app.models.event_speaker import EventSpeaker
+from app.models.session_speaker import SessionSpeaker
+from app.models.event_sessions import EventSession
 
 from app.routers.registrations import router as registrations_router
 from app.routers.auth import router as auth_router
@@ -26,6 +28,8 @@ from app.routers.tickets import router as tickets_router
 from app.routers.attendance import router as attendance_router
 from app.routers.admin.admin_speaker import router as event_speaker_router
 from app.routers.profile import router as profile_router
+from app.routers.payment import router as payments_router
+from app.routers.admin.admin_dashboard import router as admin_dashboard_router
 
 app = FastAPI()
 
@@ -68,6 +72,8 @@ app.include_router(tickets_router)
 app.include_router(attendance_router)
 app.include_router(event_speaker_router)
 app.include_router(profile_router)
+app.include_router(payments_router, prefix="/api")
+app.include_router(admin_dashboard_router)
 
 @app.get("/")
 def test_database():

@@ -36,6 +36,9 @@ import {
   getMyProfile,
   updateMyProfile,
   getAuthToken,
+  cancelRegistration,
+  createTicket,
+  initiatePayment
 } from "../../services/api";
 
 import "../../styles/user/EventRegistration.css";
@@ -77,8 +80,8 @@ const formatEventType = (type) =>
   !type
     ? "Event"
     : String(type)
-      .toLowerCase()
-      .replace(/\b\w/g, (c) => c.toUpperCase());
+        .toLowerCase()
+        .replace(/\b\w/g, (c) => c.toUpperCase());
 
 const formatMoney = (amount, currency = "INR") =>
   `${currency} ${Number(amount || 0).toFixed(2)}`;
@@ -531,6 +534,38 @@ const SessionTimeline = ({ timeline, now, loading, error }) => {
 
             {s.description && <p>{s.description}</p>}
 
+            {s.speakers?.length > 0 && (
+                <div className="ev-session-speakers">
+                    <span className="ev-session-speaker-head">Speakers for this session</span>
+
+                    <div className="ev-session-speaker-list">
+                    {s.speakers.map((speaker) => (
+                        <div className="ev-session-speaker" key={speaker.speaker_id}>
+                        <SpeakerAvatar
+                            src={speaker.profile_image_url}
+                            name={speaker.full_name}
+                            size="small"
+                        />
+
+                        <div className="ev-session-speaker-info">
+                            <strong>{speaker.full_name}</strong>
+                            {(speaker.job_title || speaker.company_name) && (
+                            <small>
+                                {[speaker.job_title, speaker.company_name]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </small>
+                            )}
+                            {speaker.speaker_role && (
+                            <small className="ev-role-tag">{speaker.speaker_role}</small>
+                            )}
+                        </div>
+                        </div>
+                    ))}
+                    </div>
+                </div>
+                )}
+
             {s.status === "live" && (
               <div className="ev-tl-progress">
                 <div className="ev-tl-progress-bar">
@@ -548,27 +583,173 @@ const SessionTimeline = ({ timeline, now, loading, error }) => {
   );
 };
 
+/* Safe initial generator for avatars */
+const getInitials = (name) => {
+  if (!name) return "S";
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+  return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+};
+
+/* Safe Image with Graceful Initial Fallback */
+const SpeakerAvatar = ({ src, name, size = "large" }) => {
+  const [hasError, setHasError] = useState(false);
+
+  if (!src || hasError) {
+    return (
+      <div className={`ev-speaker-avatar-fallback ev-avatar-${size}`}>
+        <span>{getInitials(name)}</span>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      className={`ev-speaker-img-el ev-avatar-${size}`}
+      src={resolveImage(src)}
+      alt={name || "Speaker"}
+      onError={() => setHasError(true)}
+    />
+  );
+};
+
+const SpeakerCard = ({ speaker }) => {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const isLongBio = speaker.bio && speaker.bio.length > 180;
+
+  return (
+    <article className="ev-speaker-card">
+      <div className="ev-speaker-header">
+        <SpeakerAvatar
+          src={speaker.profile_image_url}
+          name={speaker.full_name}
+          size="large"
+        />
+
+        <div className="ev-speaker-meta">
+          <h3>{speaker.full_name}</h3>
+          {speaker.job_title && (
+            <p className="ev-speaker-title">{speaker.job_title}</p>
+          )}
+          {speaker.company_name && (
+            <p className="ev-speaker-company">{speaker.company_name}</p>
+          )}
+          {speaker.speaker_role && (
+            <span className="ev-speaker-role-badge">
+              {speaker.speaker_role}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {speaker.bio && (
+        <div className="ev-speaker-bio-container">
+          <p className={`ev-speaker-bio ${isExpanded ? "is-expanded" : ""}`}>
+            {speaker.bio}
+          </p>
+          
+          {isLongBio && (
+            <button
+              type="button"
+              className="ev-bio-toggle-btn"
+              onClick={() => setIsExpanded(!isExpanded)}
+            >
+              {isExpanded ? "Show less" : "Read more"}
+            </button>
+          )}
+        </div>
+      )}
+
+      {speaker.expertise && (
+        <div className="ev-speaker-expertise">
+          <strong>Expertise:</strong>{" "}
+          {Array.isArray(speaker.expertise)
+            ? speaker.expertise.join(", ")
+            : speaker.expertise}
+        </div>
+      )}
+
+      {speaker.linkedin_url && (
+        <a
+          className="ev-speaker-linkedin"
+          href={speaker.linkedin_url}
+          target="_blank"
+          rel="noreferrer"
+        >
+          LinkedIn profile →
+        </a>
+      )}
+    </article>
+  );
+};
+
+const SpeakerList = ({ speakers }) => {
+  if (!speakers?.length) {
+    return (
+      <div className="ev-empty">
+        No speakers have been added to this event yet.
+      </div>
+    );
+  }
+
+  return (
+    <div className="ev-speaker-grid">
+      {speakers.map((speaker) => (
+        <SpeakerCard key={speaker.speaker_id} speaker={speaker} />
+      ))}
+    </div>
+  );
+};
+
 /* =========================================================
    Food menu & map
 ========================================================= */
 
-const FoodMenuList = ({ items, currency }) => (
-  <div className="ev-food-grid">
-    {items.map((food, i) => (
-      <article className="ev-food" key={food.menu_id ?? `${food.item_name}-${i}`}>
-        <div>
-          <span className="ev-food-cat">{food.food_category || "Menu"}</span>
-          <h3>
-            {food.is_vegetarian && <span className="ev-veg" title="Vegetarian" />}
-            {food.item_name}
-          </h3>
-          {food.description && <p>{food.description}</p>}
-        </div>
-        <strong>{formatMoney(food.price, currency)}</strong>
-      </article>
-    ))}
-  </div>
-);
+
+const FoodMenuList = ({ items, currency }) => {
+  if (!items?.length) {
+    return (
+      <div className="ev-empty">
+        No food menu items have been added to this event yet.
+      </div>
+    );
+  }
+
+  return (
+    <div className="ev-food-list">
+      {items.map((food, i) => {
+        const isVeg = food.is_vegetarian === true || food.is_veg === true;
+
+        return (
+          <article
+            className="ev-food-card"
+            key={food.menu_id ?? `${food.item_name}-${i}`}
+          >
+            <div className="ev-food-card-header">
+              <span className="ev-food-category">
+                {food.food_category || "Main Course"}
+              </span>
+              <span className={`ev-veg-badge ${isVeg ? "is-veg" : "is-non-veg"}`}>
+                <span className="ev-veg-dot" />
+                {isVeg ? "Vegetarian" : "Non-Vegetarian"}
+              </span>
+            </div>
+
+            <h3 className="ev-food-title">{food.item_name}</h3>
+
+            {food.description && (
+              <p className="ev-food-desc">{food.description}</p>
+            )}
+
+            <div className="ev-food-price">
+              {formatMoney(food.price, currency)}
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+};
 
 const MapModal = ({ event, onClose }) => {
   const lat = Number(event.latitude);
@@ -622,6 +803,7 @@ const EventRegistration = () => {
   const [registration, setRegistration] = useState(null);
   const [ticket, setTicket] = useState(null);
   const [foodMenu, setFoodMenu] = useState([]);
+  const [speakers, setSpeakers] = useState([]);
 
   const [sessions, setSessions] = useState([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
@@ -633,6 +815,13 @@ const EventRegistration = () => {
   const [success, setSuccess] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [tab, setTab] = useState("overview");
+
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [cancelStep, setCancelStep] = useState("review"); // "review" | "processing" | "success"
+  const [refundData, setRefundData] = useState(null);
+
+  const [showTicketModal, setShowTicketModal] = useState(false);
+  const [profile, setProfile] = useState(null);
 
   const loadEventSessions = useCallback(async (id) => {
     setSessionsLoading(true);
@@ -675,8 +864,16 @@ const EventRegistration = () => {
     setFields([]);
     setFieldValues({});
     setFoodMenu([]);
+    setSpeakers([]);
     setSessions([]);
     setTab("overview");
+
+    try {
+        const pData = await getMyProfile();
+        setProfile(pData);
+    } catch (pErr) {
+        console.error("Profile load error:", pErr);
+    }
 
     try {
       const formData = await getEventRegistrationFields(eventId);
@@ -689,13 +886,34 @@ const EventRegistration = () => {
       setFields(eventFields);
       setCapabilities(caps);
 
+      // Event-level speakers
+      setSpeakers(
+        Array.isArray(formData?.speakers)
+          ? formData.speakers
+          : []
+      );
+
       const initial = {};
       eventFields.forEach((f) => {
         initial[f.field_id] = "";
       });
       setFieldValues(initial);
 
-      await loadEventSessions(eventId);
+      // Prefer sessions returned by the registration API.
+      // Fall back to the existing sessions API if not included.
+      if (Array.isArray(formData?.sessions)) {
+        const sessionList = [...formData.sessions].sort(
+          (a, b) =>
+            (toMs(a.start_datetime) ?? 0) -
+              (toMs(b.start_datetime) ?? 0) ||
+            Number(a.display_order ?? 1) -
+              Number(b.display_order ?? 1)
+        );
+
+        setSessions(sessionList);
+      } else {
+        await loadEventSessions(eventId);
+      }
 
       try {
         const existing = await getMyRegistration(eventId);
@@ -704,12 +922,21 @@ const EventRegistration = () => {
           setRegistration(existing);
           setSuccess(true);
 
-          if (caps.ticket === true && existing.status === "CONFIRMED") {
+          if (existing.status === "CONFIRMED") {
             try {
-              setTicket(await getMyTicket(existing.registration_id));
+              // 1. Try fetching existing ticket
+              const tData = await getMyTicket(existing.registration_id);
+              setTicket(tData);
             } catch (ticketError) {
-              console.error("Ticket could not be loaded:", ticketError);
-              setTicket(null);
+              // 2. If ticket doesn't exist yet, auto-create it immediately
+              try {
+                const res = await createTicket(existing.registration_id);
+                // Unwraps { ticket: { ... } } if nested, or uses raw res
+                setTicket(res?.ticket || res);
+              } catch (createErr) {
+                console.error("Auto ticket generation failed:", createErr);
+                setTicket(null);
+              }
             }
           }
         }
@@ -718,11 +945,23 @@ const EventRegistration = () => {
         setSuccess(false);
       }
 
-      try {
-        const foodData = await getEventFoodMenu(eventId);
-        setFoodMenu(foodData?.food_menu || []);
-      } catch {
-        setFoodMenu([]);
+      // Prefer food returned by the registration API.
+      if (Array.isArray(formData?.food_menu)) {
+        setFoodMenu(formData.food_menu);
+      } else {
+        // Fallback to the existing food-menu API.
+        try {
+          const foodData = await getEventFoodMenu(eventId);
+
+          setFoodMenu(
+            Array.isArray(foodData?.food_menu)
+              ? foodData.food_menu
+              : []
+          );
+        } catch (foodError) {
+          console.error("Failed to load food menu:", foodError);
+          setFoodMenu([]);
+        }
       }
     } catch (loadError) {
       console.error("Failed to load registration data:", loadError);
@@ -776,6 +1015,10 @@ const EventRegistration = () => {
         status: result.status,
         total_amount: result.total_amount,
       });
+      if (result.status === "PENDING_PAYMENT") {
+        navigate(`/payment?registration_id=${result.registration_id}`);
+        return;
+      }
       setSuccess(true);
 
       if (result.status === "CONFIRMED" && capabilities.ticket === true) {
@@ -858,16 +1101,27 @@ const EventRegistration = () => {
 
   const isPendingPayment = registration?.status === "PENDING_PAYMENT";
   const isConfirmed = registration?.status === "CONFIRMED";
+  const isCancelled = registration?.status === "CANCELLED";
 
   const tabs = [
     { id: "overview", label: "Overview", icon: <Info size={16} /> },
     { id: "schedule", label: "Timeline", icon: <ListChecks size={16} />, live: liveCount > 0, count: timeline.length },
+    ...(speakers.length > 0
+      ? [
+          {
+            id: "speakers",
+            label: "Speakers",
+            icon: <Users size={16} />,
+            count: speakers.length,
+          },
+        ]
+      : []),
     ...(foodMenu.length > 0 ? [{ id: "food", label: "Food", icon: <Utensils size={16} />, count: foodMenu.length }] : []),
     ...(event.address ? [{ id: "location", label: "Location", icon: <MapPin size={16} /> }] : []),
   ];
 
-  /* ---------- Right column: success state ---------- */
-  const renderRegistered = () => (
+/* ---------- Right column: success state ---------- */
+const renderRegistered = () => (
     <div className="ev-card ev-side-card">
       <div className={`ev-result ${isPendingPayment ? "ev-result-pending" : "ev-result-ok"}`}>
         <span className="ev-result-icon">
@@ -910,46 +1164,124 @@ const EventRegistration = () => {
 
       {isPendingPayment && (
         <>
-          <button type="button" className="ev-btn ev-btn-warm" onClick={() => navigate("/payment")}>
+          <button 
+            type="button" 
+            className="ev-btn ev-btn-warm" 
+            onClick={() => navigate(`/payment?registration_id=${registration.registration_id}`)}
+          >
             <CreditCard size={17} /> Pay {formatMoney(registration.total_amount, event.currency || "INR")}
           </button>
           <p className="ev-note">Your seat is confirmed only after payment is verified.</p>
         </>
       )}
 
-      {isConfirmed && capabilities.ticket === true && ticket && (
-        <div className="ev-ticket">
-          <div className="ev-ticket-info">
-            <span className="ev-ticket-brand">
-              <Ticket size={15} /> Eventora ticket
-            </span>
-            <strong>{ticket.ticket_number}</strong>
-            <small>
-              {formatDate(event.start_datetime)} · {formatTime(event.start_datetime)}
-            </small>
-            {event.venue_name && <small>{event.venue_name}</small>}
+      {isCancelled && (
+        <>
+            <button
+            type="button"
+            className="ev-btn ev-btn-warm"
+            onClick={() => {
+                navigate(
+                `/payment?registration_id=${registration.registration_id}&repayment=true`
+                );
+            }}
+            >
+            <CreditCard size={17} />
+            Pay Again{" "}
+            {formatMoney(
+                registration.total_amount,
+                event.currency || "INR"
+            )}
+            </button>
+
+            <p className="ev-note">
+            You can repay within 24 hours of cancellation.
+            </p>
+        </>
+        )}
+      {isConfirmed && ticket && (
+        <div className="ev-ticket-preview-box" style={{ marginTop: "1rem", background: "#f8fafc", padding: "1.25rem", borderRadius: "12px", border: "1px solid #e2e8f0", textAlign: "center" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", color: "#4f46e5", fontWeight: "600", fontSize: "0.85rem", marginBottom: "0.5rem" }}>
+            <Ticket size={16} /> <span>{ticket.ticket_number}</span>
           </div>
-          <div className="ev-ticket-qr">
+          <div style={{ background: "#ffffff", padding: "10px", display: "inline-block", borderRadius: "8px", boxShadow: "0 2px 6px rgba(0,0,0,0.04)" }}>
             <QRCodeCanvas
-              value={`EVENTORA:TICKET:${ticket.qr_token}`}
-              size={104}
-              level="H"
-              includeMargin
-            />
-            <small>Scan at entry</small>
+                      value={`EVENTORA:TICKET:${ticket.qr_token}`}
+                      size={135}
+                      level="H"
+                      includeMargin={true}
+                    />
           </div>
+          <small style={{ display: "block", marginTop: "8px", color: "#64748b", fontSize: "0.75rem" }}>Scan at event gates</small>
+          
+          <button
+            type="button"
+            className="ev-btn"
+            style={{ marginTop: "1rem", width: "100%", background: "#4f46e5", color: "white", padding: "0.7rem", borderRadius: "8px", fontWeight: "600", border: "none", cursor: "pointer" }}
+            onClick={() => setShowTicketModal(true)}
+          >
+            View Official Event Pass
+          </button>
         </div>
       )}
 
-      {isConfirmed && capabilities.ticket === true && !ticket && (
-        <p className="ev-note">Your ticket could not be loaded. Refresh this page in a moment.</p>
+      {isConfirmed && !ticket && (
+        <div style={{ marginTop: "1rem", textAlign: "center", background: "#f8fafc", padding: "1.25rem", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
+          <p style={{ color: "#64748b", fontSize: "0.85rem", marginBottom: "0.75rem" }}>
+            Your registration is confirmed. Click below to load your ticket pass.
+          </p>
+          <button 
+            type="button" 
+            className="ev-btn" 
+            style={{ padding: "0.6rem 1rem", fontSize: "0.85rem", background: "#4f46e5", color: "white", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "600" }}
+            onClick={async () => {
+              try {
+                const res = await createTicket(registration.registration_id);
+                setTicket(res?.ticket || res);
+              } catch (e) {
+                try {
+                  const t = await getMyTicket(registration.registration_id);
+                  setTicket(t);
+                } catch (err) {
+                  alert("Unable to generate ticket right now. Please refresh the page.");
+                }
+              }
+            }}
+          >
+            Load Ticket Pass
+          </button>
+        </div>
       )}
 
-      {isConfirmed && capabilities.ticket === false && !rsvpEvent && (
-        <p className="ev-note">No digital ticket is needed for this event.</p>
+      {/* Cancellation & Refund Trigger */}
+      {isConfirmed && (
+        <div style={{ marginTop: "1.2rem", borderTop: "1px solid #e2e8f0", paddingTop: "1rem" }}>
+          <button 
+            type="button" 
+            className="ev-btn" 
+            style={{ background: "#fee2e2", color: "#dc2626", border: "1px solid #fca5a5" }}
+            onClick={() => {
+              setCancelStep("review");
+              setCancelModalOpen(true);
+            }}
+          >
+            Cancel Registration & Refund
+          </button>
+          <small
+            style={{
+                display: "block",
+                textAlign: "center",
+                color: "#64748b",
+                fontSize: "0.75rem",
+                marginTop: "4px"
+            }}
+            >
+                Cancellation available until 24 hours before the event starts.
+            </small>
+        </div>
       )}
 
-      <button type="button" className="ev-btn ev-btn-ghost" onClick={() => navigate("/events")}>
+      <button type="button" className="ev-btn ev-btn-ghost" style={{ marginTop: "1rem" }} onClick={() => navigate("/events")}>
         <ArrowLeft size={16} /> Browse more events
       </button>
     </div>
@@ -1024,12 +1356,42 @@ const EventRegistration = () => {
       )}
 
       {error && (
-        <p className="ev-inline-error" role="alert">
-          <AlertCircle size={14} /> {error}
-          <button type="button" onClick={() => setError("")} aria-label="Dismiss error">
-            <X size={14} />
-          </button>
-        </p>
+        <div 
+          className="ev-inline-error" 
+          role="alert" 
+          style={{ 
+            display: "flex", 
+            flexDirection: "column", 
+            gap: "6px", 
+            padding: "0.75rem", 
+            background: "#fef2f2", 
+            border: "1px solid #fecaca", 
+            borderRadius: "8px", 
+            color: "#991b1b",
+            marginTop: "10px",
+            marginBottom: "10px"
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <span style={{ display: "flex", alignItems: "center", gap: "6px", fontWeight: "600", fontSize: "0.9rem" }}>
+              <AlertCircle size={16} /> {error}
+            </span>
+            <button 
+              type="button" 
+              onClick={() => setError("")} 
+              aria-label="Dismiss error"
+              style={{ background: "none", border: "none", cursor: "pointer", color: "#991b1b", padding: "2px" }}
+            >
+              <X size={14} />
+            </button>
+          </div>
+
+          {/already registered/i.test(error) && (
+            <p style={{ fontSize: "0.8rem", margin: 0, color: "#7f1d1d", lineHeight: "1.4" }}>
+              💡 <strong>Note:</strong> Under our 24-hour refund policy, if you cancel your current registration, your record will be updated, and you will be able to re-register for this event.
+            </p>
+          )}
+        </div>
       )}
 
       {!isLoggedIn ? (
@@ -1163,6 +1525,8 @@ const EventRegistration = () => {
                 />
               )}
 
+              {tab === "speakers" && <SpeakerList speakers={speakers} />}
+
               {tab === "food" && <FoodMenuList items={foodMenu} currency={event.currency} />}
 
               {tab === "location" && (
@@ -1187,6 +1551,332 @@ const EventRegistration = () => {
         {mapOpen && hasCoordinates && (
           <MapModal event={event} onClose={() => setMapOpen(false)} />
         )}
+        {/* ================= CANCELLATION & REFUND MODAL ================= */}
+        {cancelModalOpen && (
+          <div className="ev-modal-overlay" onClick={() => setCancelModalOpen(false)}>
+            <div className="ev-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "480px", padding: "2rem" }}>
+              
+              {cancelStep === "review" && (
+                <>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+                    <h2>Cancel Registration</h2>
+                    <button type="button" className="ev-icon-btn" onClick={() => setCancelModalOpen(false)}>
+                      <X size={18} />
+                    </button>
+                  </div>
+
+                  <div style={{ background: "#eff6ff", border: "1px solid #bfdbfe", padding: "0.85rem", borderRadius: "8px", color: "#1e40af", fontSize: "0.85rem", marginBottom: "1.2rem", display: "flex", gap: "0.5rem" }}>
+                    <Info size={18} style={{ flexShrink: 0 }} />
+                    <span>Cancellation is available until 24 hours before the event starts.</span>
+                  </div>
+
+                  <div className="ev-receipt-summary" style={{ background: "#f8fafc", padding: "1rem", borderRadius: "8px", marginBottom: "1.5rem" }}>
+                    <div className="ev-receipt-row" style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem", fontSize: "0.9rem" }}>
+                      <span>Registration Number</span>
+                      <strong>{registration.registration_number}</strong>
+                    </div>
+                    <div className="ev-receipt-row" style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem", fontSize: "0.9rem" }}>
+                      <span>Refund Amount</span>
+                      <strong style={{ color: "#16a34a" }}>{formatMoney(registration.total_amount, event.currency || "INR")}</strong>
+                    </div>
+                    <div className="ev-receipt-row" style={{ display: "flex", justifyContent: "space-between", fontSize: "0.9rem" }}>
+                      <span>Refund Policy</span>
+                      <span className="ev-badge-success" style={{ background: "#dcfce7", color: "#15803d", padding: "0.1rem 0.5rem", borderRadius: "4px", fontSize: "0.75rem", fontWeight: "700" }}> Until 24 Hours Before Event</span>
+                    </div>
+                  </div>
+
+                  <button 
+                    type="button" 
+                    className="ev-primary-btn" 
+                    style={{ background: "#dc2626", width: "100%", padding: "0.75rem", borderRadius: "8px", color: "white", fontWeight: "600", border: "none", cursor: "pointer" }}
+                    
+                        onClick={async () => {
+                        try {
+                            setCancelStep("processing");
+
+                            // Call the backend cancellation/refund endpoint.
+                            const response = await cancelRegistration(
+                            registration.registration_id
+                            );
+
+                            // Support either a direct response or a nested response.
+                            const result = response?.data ?? response ?? {};
+                            const refund = result?.refund ?? result?.refund_data ?? {};
+
+                            const refundStatus =
+                            refund.refund_status ??
+                            refund.status ??
+                            result.refund_status ??
+                            result.status ??
+                            "PENDING";
+
+                            // Display only the reference and status returned by the backend.
+                            setRefundData({
+                            refund_reference:
+                                refund.refund_reference ??
+                                refund.reference_number ??
+                                result.refund_reference ??
+                                result.reference_number ??
+                                null,
+
+                            amount:
+                                refund.refund_amount ??
+                                refund.amount ??
+                                result.refund_amount ??
+                                result.refund_amount_total ??
+                                registration.total_amount,
+
+                            status: refundStatus,
+
+                            timestamp:
+                                refund.processed_at ??
+                                refund.requested_at ??
+                                refund.refunded_at ??
+                                refund.created_at ??
+                                result.processed_at ??
+                                result.requested_at ??
+                                result.refunded_at ??
+                                result.created_at ??
+                                null,
+                            });
+
+                            setCancelStep("success");
+                        } catch (err) {
+                            console.error("Cancellation/refund failed:", err);
+
+                            alert(
+                            err?.response?.data?.detail ||
+                            err?.response?.data?.message ||
+                            err?.message ||
+                            "Cancellation failed. Please try again."
+                            );
+
+                            setCancelStep("review");
+                        }
+                        }}
+
+                  >
+                    Confirm Cancellation & Request Refund
+                  </button>
+                </>
+              )}
+
+              {cancelStep === "processing" && (
+                <div style={{ textAlign: "center", padding: "2rem 0" }}>
+                  <LoaderCircle className="ev-spin" size={54} style={{ color: "#4f46e5", margin: "0 auto 1rem auto" }} />
+                  <h2>Processing Cancellation</h2>
+                  <p style={{ color: "#64748b", fontSize: "0.9rem" }}>Your request is being processed. Please do not close this window.</p>
+                  <div style={{ display: "flex", justifyContent: "center", gap: "1rem", marginTop: "1.5rem", fontSize: "0.8rem", color: "#64748b" }}>
+                    <span style={{ color: "#16a34a", fontWeight: "600" }}>✓ Request Submitted</span> → 
+                    <span style={{ color: "#4f46e5", fontWeight: "600" }}>⟳ Processing</span> → 
+                    <span>Refunded</span>
+                  </div>
+                </div>
+              )}
+
+              {cancelStep === "success" && (
+                <div style={{ textAlign: "center", padding: "1rem 0" }}>
+                  <div className="ev-success-icon-badge" style={{ width: "56px", height: "56px", background: "#dcfce7", color: "#16a34a", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 1rem auto" }}>
+                    <CheckCircle2 size={32} />
+                  </div>
+                  <h2>Cancellation Successful</h2>
+                  <p style={{ color: "#64748b", fontSize: "0.85rem", marginBottom: "1.5rem" }}>Your registration has been cancelled and the simulated refund has been processed.</p>
+
+                  <div className="ev-receipt-summary" style={{ background: "#f8fafc", padding: "1rem", borderRadius: "8px", textAlign: "left", marginBottom: "1.5rem" }}>
+                    <div className="ev-receipt-row" style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem", fontSize: "0.875rem" }}>
+                      <span>Refund Amount</span>
+                      <strong>{refundData?.amount}</strong>
+                    </div>
+                    <div className="ev-receipt-row" style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem", fontSize: "0.875rem" }}>
+                      <span>Refund Reference</span>
+                      <strong style={{ color: "#4f46e5" }}>{refundData?.refund_reference}</strong>
+                    </div>
+                    <div className="ev-receipt-row" style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem", fontSize: "0.875rem" }}>
+                      <span>Refund Status</span>
+                      <span className="ev-badge-success" style={{ background: "#dcfce7", color: "#15803d", padding: "0.1rem 0.5rem", borderRadius: "4px", fontSize: "0.75rem", fontWeight: "700" }}> {refundData?.status || "UNKNOWN"}</span>
+                    </div>
+                    <div className="ev-receipt-row" style={{ display: "flex", justifyContent: "space-between", fontSize: "0.875rem" }}>
+                      <span>Refunded At</span>
+                      <small style={{ color: "#64748b" }}>{refundData?.timestamp}</small>
+                    </div>
+                  </div>
+
+                  <button 
+                    type="button" 
+                    className="ev-primary-btn" 
+                    style={{ width: "100%", padding: "0.75rem", borderRadius: "8px", background: "#4f46e5", color: "white", fontWeight: "600", border: "none", cursor: "pointer" }}
+                    onClick={() => {
+                        setRegistration((prev) =>
+                            prev
+                            ? {
+                                ...prev,
+                                status: "CANCELLED"
+                                }
+                            : prev
+                        );
+
+                        setTicket(null);
+                        setCancelModalOpen(false);
+                        setCancelStep("review");
+                    }}
+                  >
+                    Back to Event
+                  </button>
+                </div>
+              )}
+
+            </div>
+          </div>
+        )}
+
+       {/* ================= PERFECT TICKET PASS MODAL ================= */}
+        {showTicketModal && ticket && (
+          <div className="ev-modal-overlay" onClick={() => setShowTicketModal(false)} style={{ backdropFilter: "blur(8px)", zIndex: 1000 }}>
+            <div className="ev-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "880px", width: "95%", padding: "1.75rem", borderRadius: "20px", background: "#ffffff", boxShadow: "0 25px 60px rgba(0,0,0,0.2)" }}>
+              
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#4f46e5", fontWeight: "700", fontSize: "1.05rem" }}>
+                  <Ticket size={20} /> <span>Eventora Official Pass</span>
+                </div>
+                <button type="button" className="ev-icon-btn" onClick={() => setShowTicketModal(false)} style={{ width: "34px", height: "34px" }}>
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* Ticket Pass Container */}
+              <div id="printable-ticket-pass" className="tkt-container">
+                <div className="tkt-notch-top" />
+                <div className="tkt-notch-bottom" />
+
+                {/* Left Brand Banner */}
+                <div className="tkt-left-banner">
+                  <div className="tkt-brand-logo">
+                    <div className="tkt-brand-icon">
+                      <CalendarDays size={26} color="#ffffff" />
+                    </div>
+                    <span className="tkt-brand-name">Eventora</span>
+                    <span className="tkt-brand-tagline">CONNECT | LEARN | GROW</span>
+                  </div>
+
+                  <div className="tkt-slogan">
+                    More Events<br />
+                    Bigger Dreams
+                  </div>
+                </div>
+
+                {/* Center Content */}
+                <div className="tkt-center-content">
+                  <div>
+                    <div className="tkt-header-row">
+                      <span style={{ fontSize: "0.7rem", fontWeight: "700", letterSpacing: "1px", color: "#64748b" }}>
+                        EVENT TICKET
+                      </span>
+                      <span className="tkt-event-category">
+                        {formatEventType(event.event_type)}
+                      </span>
+                    </div>
+
+                    <h1 className="tkt-event-title">{event.title}</h1>
+                    <p className="tkt-event-desc">
+                      {event.description ? (event.description.substring(0, 90) + "...") : "Join us for an immersive experience with industry leaders and experts."}
+                    </p>
+
+                    <div className="tkt-info-grid">
+                      <div className="tkt-info-block">
+                        <CalendarDays className="tkt-info-icon" size={18} />
+                        <div className="tkt-info-text">
+                          <span>Date</span>
+                          <strong>{formatDate(event.start_datetime)}</strong>
+                        </div>
+                      </div>
+
+                      <div className="tkt-info-block">
+                        <Clock3 className="tkt-info-icon" size={18} />
+                        <div className="tkt-info-text">
+                          <span>Time</span>
+                          <strong>
+                            {formatTime(event.start_datetime) || "10:00 AM"}
+                            {event.end_datetime ? ` – ${formatTime(event.end_datetime)}` : ""}
+                          </strong>
+                        </div>
+                      </div>
+
+                      <div className="tkt-info-block">
+                        <MapPin className="tkt-info-icon" size={18} />
+                        <div className="tkt-info-text">
+                          <span>Venue</span>
+                          <strong>{event.venue_name || "DevHub Ahmedabad"}</strong>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Single Clean Details Strip */}
+                  <div>
+                    <div className="tkt-bottom-strip">
+                      <div className="tkt-holder-item">
+                        <span>Ticket Holder</span>
+                        <strong>{profile?.full_name || "Jay Kishan"}</strong>
+                      </div>
+                      <div className="tkt-holder-item">
+                        <span>Ticket Type</span>
+                        <strong>{event.is_paid ? "General Admission" : "Free Pass"}</strong>
+                      </div>
+                      <div className="tkt-holder-item">
+                        <span>Ticket No.</span>
+                        <strong style={{ fontFamily: "monospace" }}>{ticket.ticket_number}</strong>
+                      </div>
+                    </div>
+
+                    <div className="tkt-footer-note">
+                      Thank you for being a part of our event!
+                    </div>
+                  </div>
+                </div>
+
+                {/* Perforation Line */}
+                <div className="tkt-perforation" />
+
+                {/* Right Scannable Stub */}
+                <div className="tkt-right-stub">
+                  <div className="tkt-qr-box">
+                    <QRCodeCanvas
+                      value={`EVENTORA:TICKET:${ticket.qr_token}`}
+                      size={125}
+                      level="H"
+                      includeMargin={false}
+                    />
+                  </div>
+                  <div className="tkt-qr-label">Scan for Entry</div>
+                  <small style={{ color: "#64748b", fontSize: "0.7rem", marginTop: "4px" }}>Present at Gate</small>
+                </div>
+
+              </div>
+
+              {/* Action Buttons */}
+              <div style={{ display: "flex", gap: "1rem", marginTop: "1.25rem" }}>
+                <button
+                  type="button"
+                  className="ev-btn"
+                  style={{ flex: 1, background: "#f1f5f9", color: "#334155", border: "1px solid #cbd5e1", padding: "0.75rem", borderRadius: "10px", fontWeight: "600", fontSize: "0.9rem", cursor: "pointer" }}
+                  onClick={() => setShowTicketModal(false)}
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  className="ev-primary-btn"
+                  style={{ flex: 1, background: "#4f46e5", color: "white", border: "none", padding: "0.75rem", borderRadius: "10px", fontWeight: "600", fontSize: "0.9rem", cursor: "pointer" }}
+                  onClick={() => window.print()}
+                >
+                  Download / Print Ticket
+                </button>
+              </div>
+
+            </div>
+          </div>
+        )}
+
       </div>
     </MainLayout>
   );

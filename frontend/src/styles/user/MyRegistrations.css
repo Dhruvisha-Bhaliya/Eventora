@@ -1,0 +1,1677 @@
+/* =========================================================
+   EVENTORA - MY REGISTRATIONS
+   ========================================================= */
+
+.my-registration-page {
+  min-height: 100vh;
+  background: #f8f5ef;
+  padding: 30px 34px 50px;
+  color: #173d36;
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+
+/* =========================================================
+   PAGE HEADER
+   ========================================================= */
+
+.registration-page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 26px;
+}
+
+.small-page-label {
+  display: inline-block;
+  margin-bottom: 6px;
+
+  color: #0b6254;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.registration-page-header h1 {
+  margin: 0;
+
+  color: #173d36;
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 750;
+}
+
+.registration-page-header p {
+  margin: 8px 0 0;
+
+  color: #7b8782;
+  font-size: 13px;
+}
+
+.browse-events-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  padding: 11px 17px;
+
+  border: 1px solid #d8e2dd;
+  border-radius: 8px;
+
+  background: #ffffff;
+  color: #07584b;
+
+  font-size: 12px;
+  font-weight: 700;
+
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.browse-events-btn:hover {
+  border-color: #0a6557;
+  background: #f1f8f5;
+}
+
+/* =========================================================
+   SUMMARY CARDS
+   ========================================================= */
+
+.registration-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+
+  margin-bottom: 25px;
+}
+
+.summary-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+
+  min-height: 78px;
+  padding: 16px 18px;
+
+  background: #ffffff;
+  border: 1px solid #e5e7e3;
+  border-radius: 10px;
+
+  box-shadow: 0 2px 8px rgba(22, 54, 47, 0.035);
+}
+
+.summary-icon {
+  width: 42px;
+  height: 42px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 9px;
+}
+
+.summary-icon.green {
+  background: #e5f5ee;
+  color: #08715e;
+}
+
+.summary-icon.gold {
+  background: #fff3d8;
+  color: #c88710;
+}
+
+.summary-icon.blue {
+  background: #e8f0f8;
+  color: #356b91;
+}
+
+.summary-card span {
+  display: block;
+
+  color: #8a9691;
+  font-size: 11px;
+  margin-bottom: 3px;
+}
+
+.summary-card strong {
+  display: block;
+
+  color: #173d36;
+  font-size: 20px;
+}
+
+/* =========================================================
+   TABS
+   ========================================================= */
+
+.registration-tabs {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+
+  border-bottom: 1px solid #dfe5e1;
+
+  margin-bottom: 17px;
+}
+
+.registration-tabs button {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  padding: 11px 3px;
+
+  border: none;
+  background: transparent;
+
+  color: #84908b;
+
+  font-size: 12px;
+  font-weight: 650;
+
+  cursor: pointer;
+}
+
+.registration-tabs button.active {
+  color: #07584b;
+}
+
+.registration-tabs button.active::after {
+  content: "";
+
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+
+  height: 2px;
+
+  border-radius: 4px 4px 0 0;
+  background: #07584b;
+}
+
+.registration-tabs button span {
+  min-width: 20px;
+  height: 20px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 50%;
+
+  background: #eef3f0;
+  color: #63716c;
+
+  font-size: 10px;
+}
+
+.registration-tabs button.active span {
+  background: #e3f2ec;
+  color: #07584b;
+}
+
+/* =========================================================
+   REGISTRATION LIST
+   ========================================================= */
+
+.registration-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* =========================================================
+   EVENT REGISTRATION CARD
+   ========================================================= */
+
+.registration-event-card {
+  display: grid;
+  grid-template-columns: 235px minmax(0, 1fr);
+
+  min-height: 190px;
+
+  overflow: hidden;
+
+  background: #ffffff;
+  border: 1px solid #e3e7e4;
+  border-radius: 11px;
+
+  box-shadow:
+    0 3px 12px rgba(20, 55, 47, 0.045);
+
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.registration-event-card:hover {
+  transform: translateY(-2px);
+
+  box-shadow:
+    0 8px 22px rgba(20, 55, 47, 0.08);
+}
+
+/* =========================================================
+   EVENT IMAGE
+   ========================================================= */
+
+.registration-event-image {
+  position: relative;
+  min-height: 190px;
+
+  overflow: hidden;
+}
+
+.registration-event-image img {
+  width: 100%;
+  height: 100%;
+
+  display: block;
+
+  object-fit: cover;
+
+  transition: transform 0.4s ease;
+}
+
+.registration-event-card:hover
+.registration-event-image img {
+  transform: scale(1.035);
+}
+
+.registration-image-placeholder {
+  width: 100%;
+  height: 100%;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: #eaf0ed;
+  color: #176b5d;
+}
+
+.image-overlay {
+  position: absolute;
+  inset: 0;
+
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.05),
+      rgba(0, 0, 0, 0.32)
+    );
+}
+
+.event-status-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+
+  padding: 5px 9px;
+
+  border-radius: 20px;
+
+  background: #ffffff;
+
+  font-size: 10px;
+  font-weight: 750;
+
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.event-status-badge.confirmed {
+  color: #08715e;
+  background: #e8f7f0;
+}
+
+.event-status-badge.pending_payment {
+  color: #a86b00;
+  background: #fff3d5;
+}
+
+.event-status-badge.cancelled {
+  color: #c64242;
+  background: #ffeded;
+}
+
+/* =========================================================
+   CARD CONTENT
+   ========================================================= */
+
+.registration-event-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+
+  padding: 21px 23px 17px;
+}
+
+.event-main-info {
+  min-width: 0;
+}
+
+.event-title-row h2 {
+  margin: 0 0 9px;
+
+  color: #183f37;
+
+  font-size: 17px;
+  line-height: 1.3;
+  font-weight: 720;
+}
+
+.event-date-line,
+.event-location-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  color: #71807a;
+
+  font-size: 11px;
+}
+
+.event-location-line {
+  margin-top: 6px;
+}
+
+.event-date-line svg,
+.event-location-line svg {
+  color: #518478;
+  flex-shrink: 0;
+}
+
+.dot {
+  color: #bbc4c0;
+  margin: 0 2px;
+}
+
+/* =========================================================
+   REGISTRATION DETAILS
+   ========================================================= */
+
+.registration-info-grid {
+  display: grid;
+  grid-template-columns:
+    minmax(150px, 1.2fr)
+    minmax(110px, 0.8fr)
+    minmax(130px, 1fr);
+
+  gap: 14px;
+
+  margin-top: 19px;
+  padding-top: 14px;
+
+  border-top: 1px solid #edf0ee;
+}
+
+.registration-info-item span {
+  display: block;
+
+  margin-bottom: 5px;
+
+  color: #99a29f;
+
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.registration-info-item strong {
+  display: block;
+
+  color: #415b54;
+
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.registration-info-item strong.amount {
+  color: #07584b;
+  font-size: 14px;
+}
+
+.registration-info-item .muted-value {
+  color: #87928e;
+}
+
+/* =========================================================
+   ACTIONS
+   ========================================================= */
+
+.registration-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+
+  margin-top: 15px;
+}
+
+.ticket-pass-btn,
+.complete-payment-btn,
+.view-registration-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  min-height: 34px;
+
+  padding: 8px 13px;
+
+  border-radius: 6px;
+
+  font-size: 10px;
+  font-weight: 700;
+
+  cursor: pointer;
+
+  transition: 0.2s ease;
+}
+
+.ticket-pass-btn {
+  border: 1px solid #07584b;
+
+  background: #07584b;
+  color: #ffffff;
+}
+
+.ticket-pass-btn:hover {
+  background: #00483e;
+}
+
+.complete-payment-btn {
+  border: none;
+
+  background: #f5b83d;
+  color: #173d36;
+}
+
+.complete-payment-btn:hover {
+  background: #e8aa30;
+}
+
+.view-registration-btn {
+  border: 1px solid #d8e1dd;
+
+  background: #ffffff;
+  color: #42635a;
+}
+
+.view-registration-btn:hover {
+  background: #f3f7f5;
+  border-color: #a8bdb6;
+}
+
+.cancelled-message {
+  margin-right: auto;
+
+  color: #c44c4c;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+/* =========================================================
+   EMPTY STATE
+   ========================================================= */
+
+.registration-empty {
+  padding: 65px 20px;
+
+  text-align: center;
+
+  background: #ffffff;
+  border: 1px solid #e4e8e5;
+  border-radius: 11px;
+}
+
+.empty-ticket-icon {
+  width: 60px;
+  height: 60px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  margin: 0 auto 15px;
+
+  border-radius: 50%;
+
+  background: #e7f2ee;
+  color: #086554;
+}
+
+.registration-empty h3 {
+  margin: 0;
+
+  color: #23443d;
+
+  font-size: 17px;
+}
+
+.registration-empty p {
+  margin: 7px 0 20px;
+
+  color: #89948f;
+  font-size: 12px;
+}
+
+.primary-registration-btn {
+  padding: 10px 17px;
+
+  border: none;
+  border-radius: 6px;
+
+  background: #07584b;
+  color: #ffffff;
+
+  font-size: 11px;
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+/* =========================================================
+   LOADING
+   ========================================================= */
+
+.registration-loader {
+  min-height: 500px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  color: #07584b;
+}
+
+.registration-loader p {
+  margin-top: 10px;
+
+  color: #7c8984;
+  font-size: 12px;
+}
+
+.spinner {
+  animation: registrationSpin 1s linear infinite;
+}
+
+@keyframes registrationSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =========================================================
+   ERROR
+   ========================================================= */
+
+.registration-error {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+
+  padding: 13px 15px;
+
+  border: 1px solid #f0cccc;
+  border-radius: 8px;
+
+  background: #fff4f4;
+  color: #b33d3d;
+
+  font-size: 12px;
+}
+
+/* =========================================================
+   TICKET MODAL
+   ========================================================= */
+
+.eventora-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 20px;
+
+  background: rgba(13, 42, 36, 0.62);
+
+  backdrop-filter: blur(5px);
+}
+
+.eventora-ticket-modal {
+  width: min(760px, 100%);
+
+  overflow: hidden;
+
+  border-radius: 14px;
+
+  background: #f8f5ef;
+
+  box-shadow:
+    0 25px 70px rgba(0, 0, 0, 0.25);
+}
+
+/* MODAL HEADER */
+
+.ticket-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 18px 21px;
+
+  background: #ffffff;
+
+  border-bottom: 1px solid #e5e8e6;
+}
+
+.ticket-modal-brand {
+  color: #07584b;
+
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ticket-modal-header h3 {
+  margin: 3px 0 0;
+
+  color: #183f37;
+  font-size: 17px;
+}
+
+.ticket-close-btn {
+  width: 32px;
+  height: 32px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border: none;
+  border-radius: 50%;
+
+  background: #f1f4f2;
+  color: #53655f;
+
+  cursor: pointer;
+}
+
+/* TICKET */
+
+.ticket-pass {
+  display: grid;
+  grid-template-columns: 1fr 1px 175px;
+
+  margin: 28px;
+
+  overflow: hidden;
+
+  border-radius: 12px;
+
+  background: #ffffff;
+
+  box-shadow:
+    0 5px 20px rgba(25, 57, 49, 0.08);
+}
+
+.ticket-pass-main {
+  padding: 30px;
+}
+
+.verified-ticket {
+  display: inline-block;
+
+  padding: 5px 9px;
+
+  border-radius: 20px;
+
+  background: #e7f5ee;
+  color: #08705e;
+
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.ticket-pass-main h1 {
+  margin: 13px 0 27px;
+
+  color: #173d36;
+
+  font-size: 25px;
+}
+
+.ticket-information {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+
+  gap: 22px;
+}
+
+.ticket-information > div {
+  display: flex;
+  gap: 9px;
+
+  color: #08705e;
+}
+
+.ticket-information section span,
+.ticket-number span {
+  display: block;
+
+  margin-bottom: 4px;
+
+  color: #929c98;
+
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.ticket-information section strong {
+  display: block;
+
+  color: #354f48;
+
+  font-size: 11px;
+}
+
+.ticket-number {
+  margin-top: 28px;
+  padding-top: 15px;
+
+  border-top: 1px dashed #d9e0dc;
+}
+
+.ticket-number strong {
+  color: #07584b;
+
+  font-family: monospace;
+  font-size: 12px;
+}
+
+.ticket-divider {
+  position: relative;
+
+  border-left: 1px dashed #cfd8d3;
+}
+
+.ticket-qr-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  padding: 20px;
+}
+
+.ticket-qr {
+  padding: 9px;
+
+  border: 1px solid #e4e8e5;
+  border-radius: 7px;
+
+  background: #ffffff;
+}
+
+.ticket-qr-section > span {
+  margin-top: 10px;
+
+  color: #7c8883;
+
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* MODAL FOOTER */
+
+.ticket-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+
+  padding: 16px 21px;
+
+  background: #ffffff;
+
+  border-top: 1px solid #e5e8e6;
+}
+
+.modal-secondary-btn,
+.modal-primary-btn {
+  padding: 9px 15px;
+
+  border-radius: 6px;
+
+  font-size: 10px;
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+.modal-secondary-btn {
+  border: 1px solid #d6dfdb;
+
+  background: #ffffff;
+  color: #49635a;
+}
+
+.modal-primary-btn {
+  border: none;
+
+  background: #07584b;
+  color: #ffffff;
+}
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 900px) {
+
+  .my-registration-page {
+    padding: 22px 18px 40px;
+  }
+
+  .registration-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .registration-event-card {
+    grid-template-columns: 190px minmax(0, 1fr);
+  }
+
+  .registration-info-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .registration-info-item:last-child {
+    display: none;
+  }
+}
+
+@media (max-width: 650px) {
+
+  .registration-page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .browse-events-btn {
+    width: 100%;
+  }
+
+  .registration-event-card {
+    grid-template-columns: 1fr;
+  }
+
+  .registration-event-image {
+    height: 175px;
+    min-height: 175px;
+  }
+
+  .registration-event-content {
+    padding: 17px;
+  }
+
+  .registration-info-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .registration-card-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .ticket-pass-btn,
+  .complete-payment-btn,
+  .view-registration-btn {
+    width: 100%;
+  }
+
+  .cancelled-message {
+    margin-right: 0;
+  }
+
+  .ticket-pass {
+    grid-template-columns: 1fr;
+    margin: 15px;
+  }
+
+  .ticket-divider {
+    display: none;
+  }
+
+  .ticket-qr-section {
+    padding: 25px;
+    border-top: 1px dashed #d1dad5;
+  }
+
+  .ticket-information {
+    grid-template-columns: 1fr;
+  }
+
+  .ticket-pass-main {
+    padding: 22px;
+  }
+
+  .ticket-pass-main h1 {
+    font-size: 20px;
+  }
+}
+
+/* =========================================================
+   REGISTRATION DETAILS PAGE (MEDIUM-SIZED FONT ENHANCEMENTS)
+   ========================================================= */
+
+.registration-details-page {
+  animation: detailsFadeIn 0.22s ease;
+  font-size: 14px;
+  color: #173d36;
+}
+
+@keyframes detailsFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* DETAILS HEADER */
+.details-page-top {
+  margin-bottom: 24px;
+}
+
+.back-to-registrations {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #07584b;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  margin-bottom: 16px;
+  transition: opacity 0.2s ease;
+}
+
+.back-to-registrations:hover {
+  opacity: 0.8;
+}
+
+.details-page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.details-eyebrow {
+  color: #0b6657;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.details-page-heading h1 {
+  margin: 6px 0 6px;
+  color: #173d36;
+  font-size: 30px;
+  font-weight: 750;
+}
+
+.details-page-heading p {
+  margin: 0;
+  color: #60726b;
+  font-size: 14px;
+}
+
+.details-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.03em;
+}
+
+.details-status.confirmed {
+  background: #e4f5ed;
+  color: #08705d;
+}
+
+.details-status.pending_payment {
+  background: #fff1d2;
+  color: #a96d00;
+}
+
+.details-status.cancelled {
+  background: #ffebeb;
+  color: #bd4848;
+}
+
+/* EVENT HERO CARD */
+.registration-details-event-card {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  overflow: hidden;
+  min-height: 210px;
+  margin-bottom: 18px;
+  border: 1px solid #e1e7e3;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 4px 16px rgba(20, 55, 47, 0.05);
+}
+
+.details-event-image {
+  min-height: 210px;
+}
+
+.details-event-image img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.details-image-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eaf2ee;
+  color: #0a6657;
+}
+
+.details-event-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 28px 32px;
+}
+
+.details-event-label {
+  color: #0b6657;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.details-event-content h2 {
+  margin: 8px 0 16px;
+  color: #173d36;
+  font-size: 24px;
+  line-height: 1.3;
+  font-weight: 750;
+}
+
+.details-event-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.details-event-meta > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #556962;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.details-event-meta svg {
+  color: #0a6758;
+}
+
+/* REGISTRATION NUMBER STRIP */
+.registration-number-strip {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  margin-bottom: 18px;
+  overflow: hidden;
+  border: 1px solid #e1e7e3;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(20, 55, 47, 0.03);
+}
+
+.registration-number-strip > div {
+  padding: 18px 22px;
+  border-right: 1px solid #edf0ee;
+}
+
+.registration-number-strip > div:last-child {
+  border-right: none;
+}
+
+.registration-number-strip span {
+  display: block;
+  margin-bottom: 6px;
+  color: #72827d;
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.registration-number-strip strong {
+  color: #23473e;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.registration-number-strip .green-text {
+  color: #08705d;
+}
+
+/* COLUMNS LAYOUT */
+.registration-details-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 20px;
+  align-items: start;
+}
+
+.registration-details-main {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.details-section {
+  padding: 24px;
+  border: 1px solid #e1e7e3;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(20, 55, 47, 0.03);
+}
+
+.details-section-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #edf0ee;
+}
+
+.details-section-icon {
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: #e5f3ee;
+  color: #086756;
+}
+
+.details-section-header h3 {
+  margin: 0;
+  color: #1a3c35;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.details-section-header p {
+  margin: 4px 0 0;
+  color: #72827d;
+  font-size: 12px;
+}
+
+.details-information-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px 28px;
+  padding-top: 20px;
+}
+
+.detail-information-item > span {
+  display: block;
+  margin-bottom: 6px;
+  color: #72827d;
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.detail-information-item strong {
+  display: block;
+  color: #2a4740;
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.detail-label-icon {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  color: #72827d;
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+}
+
+.detail-label-icon svg {
+  color: #518277;
+}
+
+.amount-paid {
+  color: #08705d !important;
+  font-size: 16px !important;
+  font-weight: 750 !important;
+}
+
+.payment-confirmed {
+  color: #08705d !important;
+  font-weight: 700 !important;
+}
+
+/* RIGHT SIDEBAR */
+.registration-details-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.registration-status-card {
+  padding: 26px 20px;
+  border-radius: 12px;
+  background: #07584b;
+  color: #ffffff;
+  text-align: center;
+  box-shadow: 0 6px 20px rgba(7, 88, 75, 0.15);
+}
+
+.status-card-icon {
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.registration-status-card h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.registration-status-card p {
+  margin: 8px 0 0;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.registration-quick-card {
+  padding: 20px;
+  border: 1px solid #e1e7e3;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(20, 55, 47, 0.03);
+}
+
+.registration-quick-card h3 {
+  margin: 0 0 16px;
+  color: #1a3c35;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.quick-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 12px 0;
+  border-bottom: 1px solid #eef1ef;
+}
+
+.quick-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.quick-row span {
+  color: #72827d;
+  font-size: 12px;
+}
+
+.quick-row strong {
+  color: #2a4740;
+  font-size: 13px;
+  font-weight: 650;
+  text-align: right;
+}
+
+.quick-row .quick-amount {
+  color: #08705d;
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.quick-row .quick-confirmed {
+  color: #08705d;
+}
+
+.registration-ticket-card {
+  padding: 20px;
+  border: 1px solid #dce8e3;
+  border-radius: 12px;
+  background: #f4faf7;
+  box-shadow: 0 2px 8px rgba(20, 55, 47, 0.03);
+}
+
+.ticket-card-icon {
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: #dcefe8;
+  color: #086756;
+}
+
+.ticket-card-icon.pending {
+  background: #fff0ce;
+  color: #a76c00;
+}
+
+.registration-ticket-card h3 {
+  margin: 0;
+  color: #1a3c35;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.registration-ticket-card p {
+  margin: 6px 0 16px;
+  color: #60726b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.registration-ticket-card button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #07584b;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.registration-ticket-card button:hover {
+  background: #004a40;
+}
+
+/* BOTTOM ACTIONS */
+.registration-details-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #dfe5e2;
+}
+
+.details-back-button,
+.details-ticket-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.details-back-button {
+  border: 1px solid #d7e0dc;
+  background: #ffffff;
+  color: #4e6a61;
+}
+
+.details-back-button:hover {
+  background: #f1f7f4;
+}
+
+.details-ticket-button {
+  border: none;
+  background: #07584b;
+  color: #ffffff;
+}
+
+.details-ticket-button:hover {
+  background: #004a40;
+}
+
+/* MOBILE RESPONSIVENESS */
+@media (max-width: 850px) {
+  .registration-details-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .registration-details-sidebar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .registration-status-card {
+    grid-row: span 2;
+  }
+}
+
+@media (max-width: 650px) {
+  .registration-details-event-card {
+    grid-template-columns: 1fr;
+  }
+
+  .details-event-image {
+    height: 180px;
+    min-height: 180px;
+  }
+
+  .details-event-content {
+    padding: 20px;
+  }
+
+  .details-event-content h2 {
+    font-size: 20px;
+  }
+
+  .registration-number-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .registration-number-strip > div {
+    border-right: none;
+    border-bottom: 1px solid #edf0ee;
+  }
+
+  .registration-number-strip > div:last-child {
+    border-bottom: none;
+  }
+
+  .details-information-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .registration-details-sidebar {
+    display: flex;
+  }
+
+  .details-page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .registration-details-bottom {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .details-back-button,
+  .details-ticket-button {
+    justify-content: center;
+  }
+}
+
+/* =========================================================
+   ENHANCED HERO EVENT CARD
+   ========================================================= */
+
+.registration-details-event-card {
+  display: grid;
+  grid-template-columns: 310px 1fr;
+  overflow: hidden;
+  min-height: 210px;
+  margin-bottom: 20px;
+  border: 1px solid #dce4e0;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #ffffff 0%, #f6fafd 100%);
+  box-shadow: 0 6px 20px rgba(20, 55, 47, 0.06);
+  position: relative;
+}
+
+.details-event-image {
+  min-height: 210px;
+  position: relative;
+}
+
+.details-event-image img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.details-event-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 26px 32px;
+}
+
+.hero-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.details-event-label {
+  color: #0b6657;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.event-type-pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: #e5f3ee;
+  color: #086756;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.details-event-content h2 {
+  margin: 4px 0 18px;
+  color: #11332c;
+  font-size: 25px;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+/* META PILLS */
+.details-event-meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #dbe5e0;
+  color: #274d44;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+}
+
+.meta-pill svg {
+  color: #08705d;
+}
+
+.meta-pill.location-pill {
+  background: #f0f7f4;
+  border-color: #cee2d8;
+  color: #085e4f;
+}
+

@@ -1,10 +1,29 @@
 import React, { useEffect, useState, useRef } from 'react';
 import MainLayout from '../../layouts/user/MainLayout';
-import { getCurrentUser, uploadProfileImage } from '../../services/api';
-import "../../styles/user/ProfilePage.css";
+import {
+  getCurrentUser,
+  uploadProfileImage,
+} from '../../services/api';
+
+import {
+  Camera,
+  Pencil,
+  Mail,
+  Phone,
+  MapPin,
+  ShieldCheck,
+  CalendarDays,
+  ArrowRight,
+  UserRound,
+  Settings,
+} from 'lucide-react';
+
+import '../../styles/user/ProfilePage.css';
+
+const API_BASE_URL = 'http://127.0.0.1:8000';
 
 const ProfilePage = () => {
-
+    
   // Logged-in user information
   const [user, setUser] = useState({
     fullName: '',
@@ -18,10 +37,14 @@ const ProfilePage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [isEditing, setIsEditing] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
 
   const fileInputRef = useRef(null);
 
+  // --------------------------------------------------
   // Fetch logged-in user
+  // --------------------------------------------------
+
   useEffect(() => {
     const fetchUser = async () => {
       try {
@@ -30,19 +53,25 @@ const ProfilePage = () => {
 
         const data = await getCurrentUser();
 
+        const imageUrl = data.profile_image_url
+          ? data.profile_image_url.startsWith('http')
+            ? data.profile_image_url
+            : `${API_BASE_URL}${data.profile_image_url}`
+          : '';
+
         setUser({
           fullName: data.full_name || '',
           email: data.email || '',
           phone: data.phone || '',
           role: data.role || '',
           location: '',
-          avatarUrl: data.profile_image_url
-            ? `http://127.0.0.1:8000${data.profile_image_url}`
-            : '',
+          avatarUrl: imageUrl,
         });
 
       } catch (err) {
-        setError(err.message);
+        setError(
+          err.message || 'Failed to load profile.'
+        );
       } finally {
         setIsLoading(false);
       }
@@ -51,52 +80,75 @@ const ProfilePage = () => {
     fetchUser();
   }, []);
 
-  // Handle profile image selection
+  // --------------------------------------------------
+  // Profile image upload
+  // --------------------------------------------------
+
   const handleImageChange = async (e) => {
-        const file = e.target.files[0];
+    const file = e.target.files?.[0];
 
-        if (!file) {
-            return;
-        }
+    if (!file) {
+      return;
+    }
 
-        try {
+    // Basic validation
+    if (!file.type.startsWith('image/')) {
+      setError('Please select a valid image file.');
+      return;
+    }
 
-            setError('');
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Profile image must be smaller than 5 MB.');
+      return;
+    }
 
-            // Show selected image immediately
-            const imageUrl = URL.createObjectURL(file);
+    try {
+      setError('');
+      setIsUploading(true);
 
-            setUser((prev) => ({
-            ...prev,
-            avatarUrl: imageUrl,
-            }));
+      // Show image immediately
+      const previewUrl = URL.createObjectURL(file);
 
+      setUser((prev) => ({
+        ...prev,
+        avatarUrl: previewUrl,
+      }));
 
-            // Upload image to backend
-            const updatedUser = await uploadProfileImage(file);
+      // Upload
+      const updatedUser =
+        await uploadProfileImage(file);
 
+      const fullImageUrl =
+        updatedUser.profile_image_url
+          ? updatedUser.profile_image_url.startsWith(
+              'http'
+            )
+            ? updatedUser.profile_image_url
+            : `${API_BASE_URL}${updatedUser.profile_image_url}`
+          : '';
 
-            // Convert backend URL into complete URL
-            const fullImageUrl = updatedUser.profile_image_url
-            ? `http://127.0.0.1:8000${updatedUser.profile_image_url}`
-            : '';
+      setUser((prev) => ({
+        ...prev,
+        avatarUrl: fullImageUrl,
+      }));
+    } catch (err) {
+      setError(
+        err.message || 'Failed to upload profile image.'
+      );
+    } finally {
+      setIsUploading(false);
 
+      // Allow selecting same image again
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
 
-            // Update profile with saved image
-            setUser((prev) => ({
-            ...prev,
-            avatarUrl: fullImageUrl,
-            }));
+  // --------------------------------------------------
+  // Input changes
+  // --------------------------------------------------
 
-
-        } catch (err) {
-
-            setError(err.message);
-
-        }
-    };
-
-  // Handle input changes
   const handleInputChange = (e) => {
     const { name, value } = e.target;
 
@@ -106,21 +158,48 @@ const ProfilePage = () => {
     }));
   };
 
+  // --------------------------------------------------
   // Save profile
+  // --------------------------------------------------
+
   const handleSave = () => {
     setIsEditing(false);
 
-    // API update can be added here later
+    // Add profile update API here later
   };
 
-  // Loading state
+  // --------------------------------------------------
+  // Initial
+  // --------------------------------------------------
+
+  const getInitial = () => {
+    if (!user.fullName) {
+      return 'U';
+    }
+
+    return user.fullName
+      .trim()
+      .charAt(0)
+      .toUpperCase();
+  };
+
+  // --------------------------------------------------
+  // Loading
+  // --------------------------------------------------
+
   if (isLoading) {
     return (
       <MainLayout>
         <div className="profile-page-wrapper">
           <div className="profile-page-container">
-            <div className="profile-card">
-              <p>Loading profile...</p>
+            <div className="profile-loading-card">
+              <div className="profile-loading-avatar" />
+
+              <div className="profile-loading-lines">
+                <span />
+                <span />
+                <span />
+              </div>
             </div>
           </div>
         </div>
@@ -128,16 +207,23 @@ const ProfilePage = () => {
     );
   }
 
-  // Error state
-  if (error) {
+  // --------------------------------------------------
+  // Error
+  // --------------------------------------------------
+
+  if (error && !user.fullName) {
     return (
       <MainLayout>
         <div className="profile-page-wrapper">
           <div className="profile-page-container">
-            <div className="profile-card">
-              <div className="error-badge">
-                {error}
+            <div className="profile-error-card">
+              <div className="profile-error-icon">
+                !
               </div>
+
+              <h3>Unable to load profile</h3>
+
+              <p>{error}</p>
             </div>
           </div>
         </div>
@@ -152,85 +238,154 @@ const ProfilePage = () => {
 
         <div className="profile-page-container">
 
-          {/* Header */}
-          <div className="profile-header">
+          {/* =========================================
+              PAGE HEADER
+          ========================================== */}
 
-            <h2>My Profile</h2>
+          <div className="profile-header">
+            <div>
+              <div className="profile-header-title">
+                <div className="profile-header-icon">
+                  <UserRound size={20} />
+                </div>
+
+                <div>
+                  <h2>My Profile</h2>
+
+                  <p>
+                    Manage your personal information
+                    and account details.
+                  </p>
+                </div>
+              </div>
+            </div>
 
             <button
-              className="info-icon-btn"
-              aria-label="Info"
+              type="button"
+              className="profile-settings-btn"
+              aria-label="Profile settings"
             >
-              ⚙️
+              <Settings size={18} />
             </button>
 
           </div>
 
+          {/* =========================================
+              ERROR MESSAGE
+          ========================================== */}
 
-          {/* User Details Card */}
+          {error && (
+            <div className="profile-inline-error">
+              {error}
+            </div>
+          )}
+
+          {/* =========================================
+              MAIN PROFILE CARD
+          ========================================== */}
+
           <div className="profile-card">
 
-            {/* Top User Info */}
-            <div className="profile-card-header">
+            {/* Profile Hero */}
 
-              <div className="avatar-section">
+            <div className="profile-hero">
 
-                <div className="avatar-container">
+              <div className="profile-avatar-wrapper">
+
+                <div className="profile-avatar-container">
 
                   {user.avatarUrl ? (
                     <img
                       src={user.avatarUrl}
-                      alt={user.fullName}
+                      alt={
+                        user.fullName ||
+                        'Profile'
+                      }
                       className="profile-avatar-img"
                     />
                   ) : (
                     <div className="profile-avatar-placeholder">
-                      {user.fullName
-                        ? user.fullName.charAt(0).toUpperCase()
-                        : 'U'}
+                      {getInitial()}
+                    </div>
+                  )}
+
+                  {isUploading && (
+                    <div className="profile-avatar-loading">
+                      <span />
                     </div>
                   )}
 
                   <button
                     type="button"
                     className="change-photo-btn"
-                    onClick={() => fileInputRef.current.click()}
-                    title="Change Photo"
+                    onClick={() =>
+                      fileInputRef.current?.click()
+                    }
+                    disabled={isUploading}
+                    title="Change profile photo"
                   >
-                    📷
+                    <Camera size={14} />
                   </button>
 
                   <input
-                    type="file"
+
                     ref={fileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/jpg,image/webp"
                     onChange={handleImageChange}
-                    accept="image/*"
-                    style={{ display: 'none' }}
+                    hidden
                   />
 
                 </div>
 
+              </div>
 
-                <div className="user-identity">
+              {/* Identity */}
 
-                  <h3>
-                    {user.fullName}
-                  </h3>
+              <div className="profile-identity">
 
-                  <p>
-                    {user.email}
-                  </p>
+                <h3>
+                  {user.fullName ||
+                    'User'}
+                </h3>
 
-                  <span className="user-role">
-                    {user.role}
+                <div className="profile-email">
+                  <Mail size={14} />
+
+                  <span>
+                    {user.email ||
+                      'Email not available'}
+                  </span>
+                </div>
+
+                <div className="profile-role-row">
+
+                  <span className="profile-role-badge">
+                    <ShieldCheck size={13} />
+
+                    {user.role
+                      ? user.role
+                          .toLowerCase()
+                          .replace(
+                            /^\w/,
+                            (c) =>
+                              c.toUpperCase()
+                          )
+                      : 'User'}
+                  </span>
+
+                  <span className="profile-active-badge">
+                    Active
                   </span>
 
                 </div>
 
               </div>
 
+              {/* Edit button */}
 
               <button
+                type="button"
                 className="edit-profile-btn"
                 onClick={() =>
                   isEditing
@@ -238,120 +393,207 @@ const ProfilePage = () => {
                     : setIsEditing(true)
                 }
               >
-                {isEditing
-                  ? 'Save Profile'
-                  : 'Edit Profile'}
+                {isEditing ? (
+                  <>
+                    <ShieldCheck size={16} />
+                    Save Profile
+                  </>
+                ) : (
+                  <>
+                    <Pencil size={16} />
+                    Edit Profile
+                  </>
+                )}
               </button>
 
             </div>
 
+            {/* =====================================
+                INFORMATION
+            ====================================== */}
 
-            {/* Profile Fields */}
-            <div className="profile-fields-list">
+            <div className="profile-section">
 
-              {/* Full Name */}
-              <div className="field-group">
+              <div className="profile-section-heading">
+                <div>
+                  <h3>Personal Information</h3>
 
-                <label>
-                  Full Name
-                </label>
-
-                {isEditing ? (
-                  <input
-                    type="text"
-                    name="fullName"
-                    value={user.fullName}
-                    onChange={handleInputChange}
-                  />
-                ) : (
-                  <div className="field-value">
-                    {user.fullName}
-                  </div>
-                )}
-
+                  <p>
+                    Your basic account information.
+                  </p>
+                </div>
               </div>
 
+              <div className="profile-fields-grid">
 
-              {/* Email */}
-              <div className="field-group">
+                {/* Full Name */}
 
-                <label>
-                  Email
-                </label>
+                <div className="profile-field">
 
-                {isEditing ? (
-                  <input
-                    type="email"
-                    name="email"
-                    value={user.email}
-                    onChange={handleInputChange}
-                  />
-                ) : (
-                  <div className="field-value">
-                    {user.email}
+                  <div className="profile-field-icon">
+                    <UserRound size={16} />
                   </div>
-                )}
 
-              </div>
+                  <div className="profile-field-content">
 
+                    <label>
+                      Full Name
+                    </label>
 
-              {/* Phone */}
-              <div className="field-group">
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        name="fullName"
+                        value={user.fullName}
+                        onChange={
+                          handleInputChange
+                        }
+                        placeholder="Enter your full name"
+                      />
+                    ) : (
+                      <div className="profile-field-value">
+                        {user.fullName ||
+                          'Not provided'}
+                      </div>
+                    )}
 
-                <label>
-                  Phone
-                </label>
-
-                {isEditing ? (
-                  <input
-                    type="text"
-                    name="phone"
-                    value={user.phone}
-                    onChange={handleInputChange}
-                  />
-                ) : (
-                  <div className="field-value">
-                    {user.phone || 'Not provided'}
                   </div>
-                )}
 
-              </div>
-
-
-              {/* Role */}
-              <div className="field-group">
-
-                <label>
-                  Role
-                </label>
-
-                <div className="field-value">
-                  {user.role}
                 </div>
 
-              </div>
+                {/* Email */}
 
+                <div className="profile-field">
 
-              {/* Location */}
-              <div className="field-group">
-
-                <label>
-                  Location
-                </label>
-
-                {isEditing ? (
-                  <input
-                    type="text"
-                    name="location"
-                    value={user.location}
-                    onChange={handleInputChange}
-                    placeholder="Enter your location"
-                  />
-                ) : (
-                  <div className="field-value">
-                    {user.location || 'Not provided'}
+                  <div className="profile-field-icon">
+                    <Mail size={16} />
                   </div>
-                )}
+
+                  <div className="profile-field-content">
+
+                    <label>
+                      Email Address
+                    </label>
+
+                    {isEditing ? (
+                      <input
+                        type="email"
+                        name="email"
+                        value={user.email}
+                        onChange={
+                          handleInputChange
+                        }
+                        placeholder="Enter your email"
+                      />
+                    ) : (
+                      <div className="profile-field-value">
+                        {user.email ||
+                          'Not provided'}
+                      </div>
+                    )}
+
+                  </div>
+
+                </div>
+
+                {/* Phone */}
+
+                <div className="profile-field">
+
+                  <div className="profile-field-icon">
+                    <Phone size={16} />
+                  </div>
+
+                  <div className="profile-field-content">
+
+                    <label>
+                      Phone Number
+                    </label>
+
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        name="phone"
+                        value={user.phone}
+                        onChange={
+                          handleInputChange
+                        }
+                        placeholder="Enter your phone number"
+                      />
+                    ) : (
+                      <div className="profile-field-value">
+                        {user.phone ||
+                          'Not provided'}
+                      </div>
+                    )}
+
+                  </div>
+                </div>
+
+                {/* Location */}
+
+                <div className="profile-field">
+
+                  <div className="profile-field-icon">
+                    <MapPin size={16} />
+                  </div>
+
+                  <div className="profile-field-content">
+
+                    <label>
+                      Location
+                    </label>
+
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        name="location"
+                        value={user.location}
+                        onChange={
+                          handleInputChange
+                        }
+                        placeholder="Enter your location"
+                      />
+                    ) : (
+                      <div className="profile-field-value">
+                        {user.location ||
+                          'Not provided'}
+                      </div>
+                    )}
+
+                  </div>
+
+                </div>
+
+                {/* Role */}
+
+                <div className="profile-field">
+
+                  <div className="profile-field-icon">
+                    <ShieldCheck size={16} />
+                  </div>
+
+                  <div className="profile-field-content">
+
+                    <label>
+                      Account Role
+                    </label>
+
+                    <div className="profile-field-value">
+                      {user.role
+                        ? user.role
+                            .toLowerCase()
+                            .replace(
+                              /^\w/,
+                              (c) =>
+                                c.toUpperCase()
+                            )
+                        : 'Not provided'}
+                    </div>
+
+                  </div>
+
+                </div>
 
               </div>
 
@@ -359,27 +601,55 @@ const ProfilePage = () => {
 
           </div>
 
-
-          {/* Registrations Section */}
+          {/* =========================================
+              REGISTRATIONS
+          ========================================== */}
+         {/* Registrations Section */}
           <div className="registrations-section">
 
             <div className="registrations-header">
 
-              <h3>
-                My Registrations
-              </h3>
+              <div className="registrations-title">
 
-              <button className="view-all-btn">
-                View All →
+                <div className="registrations-title-icon">
+                  <CalendarDays size={18} />
+                </div>
+
+                <div>
+                  <h3>
+                    My Registrations
+                  </h3>
+
+                  <p>
+                    Events you have registered for.
+                  </p>
+                </div>
+
+              </div>
+
+              <button
+                type="button"
+                className="view-all-btn"
+              >
+                View All
+                <ArrowRight size={15} />
               </button>
 
             </div>
 
+            <div className="registrations-empty">
 
-            <div className="registrations-list">
+              <div className="registrations-empty-icon">
+                <CalendarDays size={25} />
+              </div>
+
+              <h4>
+                No registrations to display
+              </h4>
 
               <p>
-                Your registered events will appear here.
+                Your registered events will
+                appear here.
               </p>
 
             </div>
@@ -393,5 +663,6 @@ const ProfilePage = () => {
     </MainLayout>
   );
 };
+
 
 export default ProfilePage;

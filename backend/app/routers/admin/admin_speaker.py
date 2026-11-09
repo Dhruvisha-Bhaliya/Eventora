@@ -204,40 +204,35 @@ def update_speaker_route(
 # DELETE - Deactivate Speaker
 # =========================================================
 
-@router.delete(
-    "/{speaker_id}",
-    status_code=status.HTTP_200_OK,
-)
-def delete_speaker_route(
+@router.delete("/speakers/{speaker_id}")
+def delete_speaker(
     speaker_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    check_organizer(current_user)
 
-    speaker = get_speaker_by_id(
-        db=db,
-        speaker_id=speaker_id,
-    )
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    if current_user.role != "ORGANIZER":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only organizers can delete speakers."
+        )
+
+    speaker = db.query(Speaker).filter(
+        Speaker.speaker_id == speaker_id,
+        Speaker.organizer_id == current_user.user_id # Ensures organizer owns the speaker
+    ).first()
 
     if not speaker:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Speaker not found.",
+            detail="Speaker not found."
         )
 
-    if not speaker.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Speaker is already inactive.",
-        )
+    # 1. Delete associated session links first to prevent foreign key constraint errors
+    db.query(SessionSpeaker).filter(SessionSpeaker.speaker_id == speaker_id).delete()
 
-    deactivate_speaker(
-        db=db,
-        speaker=speaker,
-    )
+    # 2. Delete the speaker record
+    db.delete(speaker)
+    db.commit()
 
-    return {
-        "message": "Speaker deactivated successfully.",
-        "speaker_id": speaker_id,
-    }
+    return {"message": "Speaker successfully deleted."}
