@@ -9,6 +9,7 @@ from app.models.registrations import Registration
 from app.models.tickets import Ticket
 
 from app.routers.auth import get_current_user
+from app.services.event_session_storage import get_registration_sessions
 
 
 router = APIRouter(
@@ -19,6 +20,10 @@ router = APIRouter(
 
 def generate_ticket_number():
     return f"TKT-{uuid.uuid4().hex[:10].upper()}"
+
+
+def ticket_session_details(registration_id: int):
+    return get_registration_sessions(registration_id)
 
 
 # ============================================================
@@ -89,7 +94,8 @@ def create_ticket(
                 "ticket_number": existing_ticket.ticket_number,
                 "qr_token": str(existing_ticket.qr_token),
                 "status": existing_ticket.status,
-                "issued_at": existing_ticket.issued_at
+                "issued_at": existing_ticket.issued_at,
+                "sessions": ticket_session_details(registration.registration_id),
             }
         }
 
@@ -122,7 +128,8 @@ def create_ticket(
             "ticket_number": ticket.ticket_number,
             "qr_token": str(ticket.qr_token),
             "status": ticket.status,
-            "issued_at": ticket.issued_at
+            "issued_at": ticket.issued_at,
+            "sessions": ticket_session_details(registration.registration_id),
         }
     }
 
@@ -180,5 +187,6 @@ def get_my_ticket(
         "qr_token": str(ticket.qr_token),
         "ticket_url": ticket.ticket_url,
         "status": ticket.status,
-        "issued_at": ticket.issued_at
+        "issued_at": ticket.issued_at,
+        "sessions": ticket_session_details(registration.registration_id),
     }

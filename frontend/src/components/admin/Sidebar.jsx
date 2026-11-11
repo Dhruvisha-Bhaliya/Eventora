@@ -1,4 +1,3 @@
-import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -8,6 +7,7 @@ import {
   SlidersHorizontal,
   Mic,
   Users,
+  ListOrdered,
   UserCircle,
   LogOut
 } from 'lucide-react';
@@ -28,6 +28,7 @@ const Sidebar = () => {
     { name: 'Event Speakers', path: '/admin/event-speakers', icon: Mic },
 
     { name: 'Participants', path: '/admin/participants', icon: Users },
+    { name: 'Waitlist', path: '/admin/waitlist', icon: ListOrdered },
     // { name: 'Attendance', path: '/admin/attendance', icon: CheckSquare },
     // { name: 'Notifications', path: '/admin/notifications', icon: Bell },
     // { name: 'Reports', path: '/admin/reports', icon: BarChart3 },

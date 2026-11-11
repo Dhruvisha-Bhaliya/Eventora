@@ -450,6 +450,18 @@ const MyRegistration = () => {
                 </div>
               </div>
 
+              {(registrationDetails?.sessions?.sessions || selectedRegistration.sessions?.sessions)?.length > 0 && (
+                <section className="my-session-summary">
+                  <div>
+                    <span>SELECTED SESSIONS</span>
+                    <strong>
+                      {(registrationDetails?.sessions?.sessions || selectedRegistration.sessions.sessions)
+                        .map((session) => session.session_name).join(", ")}
+                    </strong>
+                  </div>
+                </section>
+              )}
+
               {/* TWO COLUMN DETAILS LAYOUT */}
               <div className="registration-details-columns">
                 {/* LEFT MAIN CONTENT */}
@@ -901,6 +913,19 @@ const MyRegistration = () => {
                             </strong>
                           </div>
                         </div>
+                        {registration.sessions?.sessions?.length > 0 && (
+                          <div className="my-registration-session-line">
+                            <span>Selected sessions</span>
+                            <strong>
+                              {registration.sessions.sessions.map((session) => session.session_name).join(", ")}
+                            </strong>
+                            <small>
+                              {registration.sessions.sessions.map((session) => (
+                                `${session.session_name} (${formatMoney(session.price, registration.currency || "INR")})`
+                              )).join(" · ")}
+                            </small>
+                          </div>
+                        )}
                       </div>
 
                       {/* ACTIONS */}
@@ -1058,7 +1083,6 @@ const MyRegistration = () => {
                   ).substring(0, 90) + "..."
                 : "Join us for an immersive experience with industry leaders and experts."}
             </p>
-
             <div className="tkt-info-grid">
               <div className="tkt-info-block">
                 <CalendarDays className="tkt-info-icon" size={18} />

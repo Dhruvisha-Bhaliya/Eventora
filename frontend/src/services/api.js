@@ -479,7 +479,7 @@ export const getEventRegistrationFields = async (eventId) => {
   return data;
 };
 
-export const createRegistration = async (eventId, fieldValues = {}) => {
+export const createRegistration = async (eventId, fieldValues = {}, sessionIds = []) => {
   const token = getAuthToken();
 
   if (!token) {
@@ -494,7 +494,7 @@ export const createRegistration = async (eventId, fieldValues = {}) => {
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(fieldValues),
+      body: JSON.stringify({ field_values: fieldValues, session_ids: sessionIds }),
     }
   );
 
@@ -504,6 +504,69 @@ export const createRegistration = async (eventId, fieldValues = {}) => {
     throw new Error(data.detail || 'Registration failed.');
   }
 
+  return data;
+};
+
+export const getMyEventWaitlist = async (eventId) => {
+  const token = getAuthToken();
+  if (!token) throw new Error('Please login first.');
+
+  const response = await fetch(
+    `${API_BASE_URL}/waitlist/me/events/${eventId}`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to load waitlist status.');
+  }
+  return data;
+};
+
+export const joinEventWaitlist = async (eventId) => {
+  const token = getAuthToken();
+  if (!token) throw new Error('Please login first.');
+
+  const response = await fetch(
+    `${API_BASE_URL}/waitlist/events/${eventId}/join`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to join the waitlist.');
+  }
+  return data;
+};
+
+export const leaveEventWaitlist = async (eventId) => {
+  const token = getAuthToken();
+  if (!token) throw new Error('Please login first.');
+
+  const response = await fetch(`${API_BASE_URL}/waitlist/events/${eventId}/leave`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to leave the waitlist.');
+  }
+  return data;
+};
+
+export const getAdminEventWaitlist = async (eventId) => {
+  const token = getAuthToken();
+  if (!token) throw new Error('Please login first.');
+
+  const response = await fetch(
+    `${API_BASE_URL}/waitlist/admin/events/${eventId}`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to load the event waitlist.');
+  }
   return data;
 };
 
@@ -553,13 +616,11 @@ export const createEventSession = async (sessionData) => {
     params.append('description', sessionData.description);
   }
 
-  if (sessionData.venue_name) {
-    params.append('venue_name', sessionData.venue_name);
-  }
-
-  if (sessionData.address) {
-    params.append('address', sessionData.address);
-  }
+  params.append('venue_name', sessionData.venue_name || '');
+  params.append('price', sessionData.price || '0.00');
+  params.append('is_optional', String(Boolean(sessionData.is_optional)));
+  if (sessionData.capacity) params.append('capacity', sessionData.capacity);
+  params.append('registration_open', String(sessionData.registration_open !== false));
 
   params.append('display_order', sessionData.display_order || 1);
 
@@ -626,13 +687,11 @@ export const updateEventSession = async (sessionId, sessionData) => {
     params.append('description', sessionData.description);
   }
 
-  if (sessionData.venue_name) {
-    params.append('venue_name', sessionData.venue_name);
-  }
-
-  if (sessionData.address) {
-    params.append('address', sessionData.address);
-  }
+  params.append('venue_name', sessionData.venue_name || '');
+  params.append('price', sessionData.price || '0.00');
+  params.append('is_optional', String(Boolean(sessionData.is_optional)));
+  if (sessionData.capacity) params.append('capacity', sessionData.capacity);
+  params.append('registration_open', String(sessionData.registration_open !== false));
 
   params.append('display_order', sessionData.display_order || 1);
 
@@ -993,6 +1052,21 @@ export const getMyRegistration = async (eventId) => {
   }
 
   return data;
+};
+
+export const getRegistrationSessionDetails = async (registrationId) => {
+  const token = getAuthToken();
+  if (!token) throw new Error('Please login first.');
+
+  const response = await fetch(
+    `${API_BASE_URL}/registrations/${registrationId}/sessions`,
+    { headers: { Authorization: 'Bearer ' + token } }
+  );
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to load selected event sessions.');
+  }
+  return data.sessions;
 };
 
 export const getMyTicket = async (registrationId) => {

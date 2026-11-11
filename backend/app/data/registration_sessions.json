@@ -1,0 +1,64 @@
+{
+  "6": {
+    "event_id": 5,
+    "sessions": [
+      {
+        "session_id": 6,
+        "session_name": "Haldi Ceremony",
+        "description": "Traditional Haldi ceremony with family and friends.",
+        "start_datetime": "2026-12-10T09:00:00+05:30",
+        "end_datetime": "2026-12-10T10:00:00+05:30",
+        "venue_name": "Royal Celebration Hall",
+        "price": "300.00",
+        "is_optional": true
+      },
+      {
+        "session_id": 8,
+        "session_name": "Sangeet Night",
+        "description": "Music, dance and entertainment celebration.",
+        "start_datetime": "2026-12-11T19:00:00+05:30",
+        "end_datetime": "2026-12-11T23:00:00+05:30",
+        "venue_name": "Royal Celebration Hall",
+        "price": "0.00",
+        "is_optional": false
+      },
+      {
+        "session_id": 9,
+        "session_name": "Wedding Ceremony",
+        "description": "Main traditional wedding ceremony.",
+        "start_datetime": "2026-12-12T10:00:00+05:30",
+        "end_datetime": "2026-12-12T14:00:00+05:30",
+        "venue_name": "Royal Celebration Hall",
+        "price": "0.00",
+        "is_optional": false
+      },
+      {
+        "session_id": 10,
+        "session_name": "Reception",
+        "description": "Wedding reception with dinner and celebration.",
+        "start_datetime": "2026-12-12T19:00:00+05:30",
+        "end_datetime": "2026-12-12T23:00:00+05:30",
+        "venue_name": "Royal Celebration Hall",
+        "price": "0.00",
+        "is_optional": false
+      }
+    ],
+    "base_event_amount": "0.00",
+    "session_total": "300.00",
+    "total_amount": "300.00"
+  },
+  "7": {
+    "event_id": 7,
+    "sessions": [],
+    "base_event_amount": "499.00",
+    "session_total": "0.00",
+    "total_amount": "499.00"
+  },
+  "8": {
+    "event_id": 7,
+    "sessions": [],
+    "base_event_amount": "499.00",
+    "session_total": "0.00",
+    "total_amount": "499.00"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "5": {
+    "7": {
+      "venue_name": null,
+      "price": "0.00",
+      "is_optional": true,
+      "capacity": null,
+      "registration_open": true
+    },
+    "6": {
+      "venue_name": null,
+      "price": "300.00",
+      "is_optional": true,
+      "capacity": null,
+      "registration_open": true
+    }
+  }
+}

@@ -450,6 +450,59 @@
   color: #87928e;
 }
 
+.my-registration-session-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.5rem;
+  margin-top: 0.85rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #dcece1;
+  border-radius: 0.55rem;
+  background: #f5fbf6;
+  color: #456052;
+  font-size: 0.78rem;
+}
+
+.my-registration-session-line > span,
+.my-session-summary > div > span {
+  color: #718078;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.my-registration-session-line strong {
+  color: #17613e;
+}
+
+.my-registration-session-line small {
+  flex-basis: 100%;
+  color: #687a70;
+}
+
+.my-session-summary {
+  display: grid;
+  gap: 0.9rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid #dcece1;
+  border-radius: 0.75rem;
+  background: #f7fbf8;
+}
+
+.my-session-summary > div {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.my-session-summary > div > strong {
+  color: #254a36;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
 /* =========================================================
    ACTIONS
    ========================================================= */
@@ -1674,4 +1727,3 @@
   border-color: #cee2d8;
   color: #085e4f;
 }
-

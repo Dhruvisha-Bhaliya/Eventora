@@ -30,6 +30,7 @@ from app.routers.admin.admin_speaker import router as event_speaker_router
 from app.routers.profile import router as profile_router
 from app.routers.payment import router as payments_router
 from app.routers.admin.admin_dashboard import router as admin_dashboard_router
+from app.routers.waitlist import router as waitlist_router
 
 app = FastAPI()
 
@@ -74,6 +75,7 @@ app.include_router(event_speaker_router)
 app.include_router(profile_router)
 app.include_router(payments_router, prefix="/api")
 app.include_router(admin_dashboard_router)
+app.include_router(waitlist_router)
 
 @app.get("/")
 def test_database():

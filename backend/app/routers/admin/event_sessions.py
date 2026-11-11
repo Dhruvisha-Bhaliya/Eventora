@@ -1,7 +1,9 @@
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
@@ -12,6 +14,11 @@ from app.models.users import User
 from app.routers.auth import get_current_user
 from app.models.session_speaker import SessionSpeaker
 from app.models.speaker import Speaker
+from app.services.event_session_storage import (
+    delete_event_session_settings,
+    get_event_session_settings,
+    save_event_session_settings,
+)
 
 
 router = APIRouter(
@@ -57,6 +64,48 @@ def serialize_session(session: EventSession, full: bool = False):
         data["updated_at"] = session.updated_at
 
     return data
+
+
+def serialize_configured_session(session: EventSession, event_id: int, full: bool = False):
+    settings = get_event_session_settings(event_id).get(str(session.session_id), {})
+    return {
+        **serialize_session(session, full=full),
+        "venue_name": settings.get("venue_name"),
+        "price": settings.get("price", "0.00"),
+        "is_optional": settings.get("is_optional", False),
+        "registration_open": settings.get("registration_open", True),
+        "capacity": settings.get("capacity"),
+    }
+
+
+def validate_session_settings(price, capacity):
+    try:
+        normalized_price = Decimal(str(price))
+    except (InvalidOperation, TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Session price must be a valid amount.") from None
+
+    if not normalized_price.is_finite() or normalized_price < 0 or normalized_price > Decimal("99999999.99"):
+        raise HTTPException(
+            status_code=400,
+            detail="Session price must be between 0 and 99999999.99.",
+        )
+    if normalized_price.as_tuple().exponent < -2:
+        raise HTTPException(status_code=400, detail="Session price can have at most 2 decimal places.")
+
+    if capacity is not None and (isinstance(capacity, bool) or capacity < 1):
+        raise HTTPException(status_code=400, detail="Session capacity must be a positive whole number.")
+
+    return format(normalized_price.quantize(Decimal("0.01")), ".2f")
+
+
+def save_session_settings(event_id, session_id, venue_name, price, is_optional, capacity, registration_open):
+    save_event_session_settings(event_id, session_id, {
+        "venue_name": venue_name.strip() if venue_name and venue_name.strip() else None,
+        "price": price,
+        "is_optional": bool(is_optional),
+        "capacity": capacity,
+        "registration_open": bool(registration_open),
+    })
 
 
 def get_owned_event_or_404(db: Session, event_id: int, current_user: User, message: str):
@@ -194,7 +243,10 @@ def get_event_sessions(
         .all()
     )
 
-    return [serialize_session(session, full=True) for session in sessions]
+    return [
+        serialize_configured_session(session, event_id, full=True)
+        for session in sessions
+    ]
 
 
 # =========================================================
@@ -211,6 +263,11 @@ def create_event_session(
     end_datetime: datetime,
     description: str | None = None,
     display_order: int | None = None,
+    venue_name: str | None = None,
+    price: str = "0.00",
+    is_optional: bool = False,
+    capacity: int | None = None,
+    registration_open: bool = True,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -224,6 +281,7 @@ def create_event_session(
     )
 
     validate_session_values(session_name, start_datetime, end_datetime, event)
+    normalized_price = validate_session_settings(price, capacity)
 
     if display_order is None:
         display_order = next_display_order(db, event_id)
@@ -240,12 +298,28 @@ def create_event_session(
     )
 
     db.add(new_session)
-    db.commit()
-    db.refresh(new_session)
+    try:
+        db.flush()
+        save_session_settings(
+            event_id,
+            new_session.session_id,
+            venue_name,
+            normalized_price,
+            is_optional,
+            capacity,
+            registration_open,
+        )
+        db.commit()
+        db.refresh(new_session)
+    except (SQLAlchemyError, OSError, ValueError):
+        db.rollback()
+        if new_session.session_id:
+            delete_event_session_settings(event_id, new_session.session_id)
+        raise
 
     return {
         "message": "Event session created successfully.",
-        "session": serialize_session(new_session),
+        "session": serialize_configured_session(new_session, event_id),
     }
 
 
@@ -277,7 +351,7 @@ def get_event_session(
         "You are not allowed to view this session.",
     )
 
-    return serialize_session(session, full=True)
+    return serialize_configured_session(session, session.session_event_id, full=True)
 
 
 # =========================================================
@@ -292,6 +366,11 @@ def update_event_session(
     end_datetime: datetime,
     description: str | None = None,
     display_order: int | None = None,
+    venue_name: str | None = None,
+    price: str = "0.00",
+    is_optional: bool = False,
+    capacity: int | None = None,
+    registration_open: bool = True,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -314,6 +393,7 @@ def update_event_session(
     )
 
     validate_session_values(session_name, start_datetime, end_datetime, event)
+    normalized_price = validate_session_settings(price, capacity)
 
     # Keep the current order when none is sent.
     if display_order is None:
@@ -332,12 +412,30 @@ def update_event_session(
     session.end_datetime = end_datetime
     session.display_order = display_order
 
-    db.commit()
-    db.refresh(session)
+    previous_settings = get_event_session_settings(session.session_event_id).get(str(session_id))
+    try:
+        save_session_settings(
+            session.session_event_id,
+            session_id,
+            venue_name,
+            normalized_price,
+            is_optional,
+            capacity,
+            registration_open,
+        )
+        db.commit()
+        db.refresh(session)
+    except (SQLAlchemyError, OSError, ValueError):
+        db.rollback()
+        if previous_settings is not None:
+            save_event_session_settings(session.session_event_id, session_id, previous_settings)
+        else:
+            delete_event_session_settings(session.session_event_id, session_id)
+        raise
 
     return {
         "message": "Event session updated successfully.",
-        "session": serialize_session(session),
+        "session": serialize_configured_session(session, session.session_event_id),
     }
 
 
@@ -362,15 +460,23 @@ def delete_event_session(
     if not session:
         raise HTTPException(status_code=404, detail="Event session not found.")
 
-    get_owned_event_or_404(
+    event = get_owned_event_or_404(
         db,
         session.session_event_id,
         current_user,
         "You are not allowed to delete this session.",
     )
 
-    db.delete(session)
-    db.commit()
+    previous_settings = get_event_session_settings(event.event_id).get(str(session_id))
+    try:
+        db.delete(session)
+        delete_event_session_settings(event.event_id, session_id)
+        db.commit()
+    except (SQLAlchemyError, OSError, ValueError):
+        db.rollback()
+        if previous_settings is not None:
+            save_event_session_settings(event.event_id, session_id, previous_settings)
+        raise
 
     return {
         "message": "Event session deleted successfully."

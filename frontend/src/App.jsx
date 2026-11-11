@@ -1,4 +1,3 @@
-import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import HomePage from './pages/user/HomePage';
 import LoginPage from './pages/auth/LoginPage';
@@ -34,6 +33,7 @@ import CookiePolicy from './pages/user/CookiePolicy';
 import About from './pages/user/About';
 import Favourite from './pages/user/Favourite';
 import CreateEvent from './pages/admin/CreateEvent';
+import WaitlistManagement from './pages/admin/WaitlistManagement';
 
 function App() {
   return (
@@ -91,6 +91,7 @@ function App() {
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="events" element={<ManageEvents />} />
         <Route path="participants" element={<Participants/>}/>
+        <Route path="waitlist" element={<WaitlistManagement />} />
         <Route path="attendance" element={<Attendance />} />
         <Route path="notifications" element={<Notifications />} />
         <Route path="reports" element={<Reports />} />

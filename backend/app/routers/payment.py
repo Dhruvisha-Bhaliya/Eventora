@@ -16,7 +16,9 @@ from app.models.tickets import Ticket
 from app.routers.auth import get_current_user
 from app.schemas.payment import PaymentInitiate, MockPaymentComplete
 from app.services.payment_service import confirm_mock_payment
+from app.services.event_session_storage import get_registration_sessions
 from app.models.refunds import Refund
+from app.services.waitlist_service import promote_waitlist_if_seat_available
 
 
 router = APIRouter(prefix="/payments", tags=["Eventora Payments"])
@@ -178,7 +180,7 @@ def initiate_payment(
                 detail="Event is not available for payment",
             )
 
-        if not event.is_paid:
+        if not event.is_paid and registration.total_amount <= Decimal("0.00"):
             raise HTTPException(
                 status_code=400,
                 detail="This event does not require payment",
@@ -349,6 +351,7 @@ def complete_mock_payment(
                     "ticket_number": ticket.ticket_number,
                     "qr_token": str(ticket.qr_token),
                     "status": ticket.status,
+                    "sessions": get_registration_sessions(registration.registration_id),
                 },
             }
 
@@ -381,6 +384,7 @@ def complete_mock_payment(
                 "ticket_number": ticket.ticket_number,
                 "qr_token": str(ticket.qr_token),
                 "status": ticket.status,
+                "sessions": get_registration_sessions(registration.registration_id),
             },
         }
 
@@ -452,6 +456,7 @@ def get_registration_ticket(
         "ticket_number": ticket.ticket_number,
         "qr_token": str(ticket.qr_token),
         "ticket_status": ticket.status,
+        "sessions": get_registration_sessions(registration.registration_id),
     }
 
 
@@ -602,6 +607,8 @@ def cancel_registration(
         # --------------------------------------------------------------
         registration.status = "CANCELLED"
         registration.cancelled_at = refund_time
+
+        promote_waitlist_if_seat_available(db, event)
 
         # --------------------------------------------------------------
         # 9. Commit everything together

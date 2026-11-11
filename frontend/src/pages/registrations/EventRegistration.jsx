@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { QRCodeCanvas } from "qrcode.react";
 import {
@@ -38,7 +38,9 @@ import {
   getAuthToken,
   cancelRegistration,
   createTicket,
-  initiatePayment
+  getMyEventWaitlist,
+  joinEventWaitlist,
+  leaveEventWaitlist,
 } from "../../services/api";
 
 import "../../styles/user/EventRegistration.css";
@@ -471,7 +473,15 @@ const sessionLabel = (s, now) => {
   return "";
 };
 
-const SessionTimeline = ({ timeline, now, loading, error }) => {
+const SessionTimeline = ({
+  timeline,
+  now,
+  loading,
+  error,
+  selectedSessionIds,
+  onToggleSession,
+  currency,
+}) => {
   if (loading) {
     return (
       <div className="ev-empty">
@@ -496,11 +506,17 @@ const SessionTimeline = ({ timeline, now, loading, error }) => {
   }
 
   return (
-    <ol className="ev-timeline">
+    <>
+    <div className="ev-timeline-selection-help">
+      Required sessions are included automatically. Add or remove optional sessions from this timeline.
+      If you want attendees to choose between alternatives, mark those sessions optional in the organizer session settings.
+    </div>
+    <div className={`ev-timeline-scroll ${timeline.length > 5 ? "is-scrollable" : ""}`}>
+      <ol className="ev-timeline">
       {timeline.map((s, index) => (
         <li
           key={s.session_id ?? `${s.session_name || "session"}-${index}`}
-          className={`ev-tl-item ev-tl-${s.status}`}
+          className={`ev-tl-item ev-tl-${s.status} ${selectedSessionIds.includes(Number(s.session_id)) ? "ev-tl-selected" : ""}`}
         >
           <div className="ev-tl-rail" aria-hidden="true">
             <span className="ev-tl-node">
@@ -520,10 +536,15 @@ const SessionTimeline = ({ timeline, now, loading, error }) => {
                 {formatTime(s.start_datetime) || "Time TBA"}
                 {s._end && s.end_datetime ? ` – ${formatTime(s.end_datetime)}` : ""}
               </span>
-              <span className={`ev-tl-badge ev-tl-badge-${s.status}`}>
-                {s.status === "live" && <span className="ev-live-dot" />}
-                {s.status === "live" ? "Live now" : s.status === "ended" ? "Ended" : "Upcoming"}
-              </span>
+              <div className="ev-tl-badges">
+                <span className={`ev-tl-badge ev-tl-badge-${s.status}`}>
+                  {s.status === "live" && <span className="ev-live-dot" />}
+                  {s.status === "live" ? "Live now" : s.status === "ended" ? "Ended" : "Upcoming"}
+                </span>
+                <span className={`ev-tl-session-type ${s.is_optional ? "is-optional" : "is-required"}`}>
+                  {s.is_optional ? "Optional · attendee choice" : "Required · included"}
+                </span>
+              </div>
             </div>
 
             <h3>{s.session_name || "Event Session"}</h3>
@@ -531,6 +552,26 @@ const SessionTimeline = ({ timeline, now, loading, error }) => {
               {formatDate(s.start_datetime)}
               {s.venue_name ? ` - ${s.venue_name}` : ""}
             </small>
+            <div className="ev-tl-registration-row">
+              <span>{formatMoney(s.price, currency)}</span>
+              {s.registration_open === false ? (
+                <small className="ev-tl-selection-state is-closed">Registration closed</small>
+              ) : s.capacity != null && Number(s.capacity_remaining) <= 0 ? (
+                <small className="ev-tl-selection-state is-closed">Session full</small>
+              ) : s.is_optional ? (
+                <button
+                  type="button"
+                  className={`ev-tl-select-btn ${selectedSessionIds.includes(Number(s.session_id)) ? "is-selected" : ""}`}
+                  onClick={() => onToggleSession(s)}
+                >
+                  {selectedSessionIds.includes(Number(s.session_id)) ? "Remove session" : "Add session"}
+                </button>
+              ) : (
+                <small className="ev-tl-selection-state is-included">
+                  <CheckCircle2 size={13} /> Included automatically
+                </small>
+              )}
+            </div>
 
             {s.description && <p>{s.description}</p>}
 
@@ -579,7 +620,9 @@ const SessionTimeline = ({ timeline, now, loading, error }) => {
           </div>
         </li>
       ))}
-    </ol>
+      </ol>
+    </div>
+    </>
   );
 };
 
@@ -799,6 +842,7 @@ const EventRegistration = () => {
   const [fields, setFields] = useState([]);
   const [capabilities, setCapabilities] = useState({});
   const [fieldValues, setFieldValues] = useState({});
+  const [selectedSessionIds, setSelectedSessionIds] = useState([]);
 
   const [registration, setRegistration] = useState(null);
   const [ticket, setTicket] = useState(null);
@@ -813,6 +857,8 @@ const EventRegistration = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [waitlistEntry, setWaitlistEntry] = useState(null);
+  const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
   const [tab, setTab] = useState("overview");
 
@@ -845,6 +891,11 @@ const EventRegistration = () => {
       );
 
       setSessions(list);
+      setSelectedSessionIds(
+        list
+          .filter((session) => !session.is_optional && session.registration_open !== false)
+          .map((session) => Number(session.session_id))
+      );
     } catch (e) {
       console.error("Failed to load event sessions:", e);
       setSessionsError(e?.message || "Failed to load event sessions.");
@@ -863,6 +914,7 @@ const EventRegistration = () => {
     setSuccess(false);
     setFields([]);
     setFieldValues({});
+    setSelectedSessionIds([]);
     setFoodMenu([]);
     setSpeakers([]);
     setSessions([]);
@@ -879,6 +931,7 @@ const EventRegistration = () => {
       const formData = await getEventRegistrationFields(eventId);
 
       setEvent(formData?.event || null);
+      setWaitlistEntry(null);
 
       const eventFields = formData?.fields || [];
       const caps = formData?.capabilities || {};
@@ -899,6 +952,15 @@ const EventRegistration = () => {
       });
       setFieldValues(initial);
 
+      if (getAuthToken()) {
+        try {
+          const entry = await getMyEventWaitlist(eventId);
+          setWaitlistEntry(entry?.on_waitlist === false ? null : entry);
+        } catch (waitlistError) {
+          console.error("Failed to load waitlist status:", waitlistError);
+        }
+      }
+
       // Prefer sessions returned by the registration API.
       // Fall back to the existing sessions API if not included.
       if (Array.isArray(formData?.sessions)) {
@@ -911,6 +973,11 @@ const EventRegistration = () => {
         );
 
         setSessions(sessionList);
+        setSelectedSessionIds(
+          sessionList
+            .filter((session) => !session.is_optional && session.registration_open !== false)
+            .map((session) => Number(session.session_id))
+        );
       } else {
         await loadEventSessions(eventId);
       }
@@ -1004,7 +1071,11 @@ const EventRegistration = () => {
     try {
       setSubmitting(true);
 
-      const result = await createRegistration(Number(eventId), fieldValues);
+      const result = await createRegistration(
+        Number(eventId),
+        fieldValues,
+        selectedSessionIds
+      );
 
       setRegistration({
         registered: true,
@@ -1014,6 +1085,7 @@ const EventRegistration = () => {
         participant_id: result.participant_id,
         status: result.status,
         total_amount: result.total_amount,
+        sessions: result.sessions,
       });
       if (result.status === "PENDING_PAYMENT") {
         navigate(`/payment?registration_id=${result.registration_id}`);
@@ -1037,6 +1109,32 @@ const EventRegistration = () => {
       setError(submitError?.message || "Registration failed.");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleJoinWaitlist = async () => {
+    try {
+      setWaitlistSubmitting(true);
+      setError("");
+      const entry = await joinEventWaitlist(Number(eventId));
+      setWaitlistEntry(entry);
+    } catch (waitlistError) {
+      setError(waitlistError?.message || "Failed to join the waitlist.");
+    } finally {
+      setWaitlistSubmitting(false);
+    }
+  };
+
+  const handleLeaveWaitlist = async () => {
+    try {
+      setWaitlistSubmitting(true);
+      setError("");
+      await leaveEventWaitlist(Number(eventId));
+      setWaitlistEntry(null);
+    } catch (waitlistError) {
+      setError(waitlistError?.message || "Failed to leave the waitlist.");
+    } finally {
+      setWaitlistSubmitting(false);
     }
   };
 
@@ -1091,7 +1189,11 @@ const EventRegistration = () => {
 
   const isLoggedIn = Boolean(getAuthToken());
   const rsvpEvent = isRSVPEvent();
-  const showPrice = !rsvpEvent && event.is_paid;
+  const selectedSessionTotal = sessions
+    .filter((session) => selectedSessionIds.includes(Number(session.session_id)))
+    .reduce((total, session) => total + Number(session.price || 0), 0);
+  const registrationTotal = (event.is_paid ? Number(event.price || 0) : 0) + selectedSessionTotal;
+  const showPrice = registrationTotal > 0;
 
   const eventStart = toMs(event.start_datetime);
   const lastEnd = timeline.length ? Math.max(...timeline.map((s) => s._end || 0)) : null;
@@ -1102,6 +1204,13 @@ const EventRegistration = () => {
   const isPendingPayment = registration?.status === "PENDING_PAYMENT";
   const isConfirmed = registration?.status === "CONFIRMED";
   const isCancelled = registration?.status === "CANCELLED";
+  const isEventFull = Number(event?.capacity_remaining) <= 0;
+  const canJoinWaitlist =
+    (isEventFull || /event is full/i.test(error)) && !waitlistEntry;
+  const hasWaitlistOffer = waitlistEntry?.status === "OFFERED";
+  const offerExpiresIn = waitlistEntry?.offer_expires_at
+    ? new Date(waitlistEntry.offer_expires_at).getTime() - now
+    : null;
 
   const tabs = [
     { id: "overview", label: "Overview", icon: <Info size={16} /> },
@@ -1132,7 +1241,9 @@ const renderRegistered = () => (
             {isPendingPayment
               ? "Payment pending"
               : isConfirmed
-                ? rsvpEvent ? "RSVP confirmed" : "You're registered"
+                ? rsvpEvent && Number(registration.total_amount || 0) === 0
+                  ? "RSVP confirmed"
+                  : "You're registered"
                 : "Registration status"}
           </h2>
           <p>
@@ -1160,6 +1271,14 @@ const renderRegistered = () => (
           <dt>Amount</dt>
           <dd>{formatMoney(registration.total_amount, event.currency || "INR")}</dd>
         </div>
+        {registration.sessions?.sessions?.length > 0 && (
+          <div className="ev-span-2">
+            <dt>Selected sessions</dt>
+            <dd>
+              {registration.sessions.sessions.map((session) => session.session_name).join(", ")}
+            </dd>
+          </div>
+        )}
       </dl>
 
       {isPendingPayment && (
@@ -1293,13 +1412,110 @@ const renderRegistered = () => (
       <div className="ev-side-head">
         <h2>{rsvpEvent ? "RSVP for this event" : "Reserve your seat"}</h2>
         <span className={`ev-price ${showPrice ? "" : "ev-price-free"}`}>
-          {showPrice ? formatMoney(event.price, event.currency || "INR") : "Free"}
+          {showPrice ? formatMoney(registrationTotal, event.currency || "INR") : "Free"}
         </span>
       </div>
 
       <AttendeeProfile />
 
-      {fields.length > 0 && (
+      {waitlistEntry && (
+        <section
+          className={`ev-waitlist-card ${
+            hasWaitlistOffer ? "ev-waitlist-card-offered" : "ev-waitlist-card-waiting"
+          }`}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="ev-waitlist-card-heading">
+            <span className="ev-waitlist-card-icon">
+              {hasWaitlistOffer ? <Ticket size={20} /> : <Clock3 size={20} />}
+            </span>
+            <div>
+              <span className="ev-waitlist-eyebrow">
+                {hasWaitlistOffer ? "Your seat is ready" : "Waitlist status"}
+              </span>
+              <h3>
+                {hasWaitlistOffer
+                  ? "You have a seat offer"
+                  : `You're #${waitlistEntry.position} in line`}
+              </h3>
+            </div>
+          </div>
+
+          {hasWaitlistOffer ? (
+            <div className="ev-waitlist-offer-details">
+              <p>Complete the registration below before this offer expires.</p>
+              {offerExpiresIn !== null && (
+                <div className="ev-waitlist-countdown">
+                  <Clock3 size={15} />
+                  <span>
+                    {offerExpiresIn > 0
+                      ? `Offer expires in ${formatCountdown(offerExpiresIn)}`
+                      : "Offer expiry is being verified"}
+                  </span>
+                </div>
+              )}
+              {waitlistEntry.offer_expires_at && (
+                <small>
+                  Expires {new Date(waitlistEntry.offer_expires_at).toLocaleString()}
+                </small>
+              )}
+            </div>
+          ) : (
+            <>
+              <p className="ev-waitlist-description">
+                You’re in the queue for <strong>{event.title}</strong>. We’ll notify you
+                when a seat becomes available.
+              </p>
+              <div className="ev-waitlist-position">
+                <span className="ev-waitlist-position-number">#{waitlistEntry.position}</span>
+                <span>
+                  <strong>Your queue position</strong>
+                  <small>Offers go to attendees in order.</small>
+                </span>
+              </div>
+            </>
+          )}
+          <button
+            type="button"
+            className="ev-waitlist-leave"
+            onClick={handleLeaveWaitlist}
+            disabled={waitlistSubmitting}
+          >
+            {waitlistSubmitting
+              ? "Updating waitlist…"
+              : hasWaitlistOffer
+                ? "Decline this seat offer"
+                : "Leave waitlist"}
+          </button>
+        </section>
+      )}
+
+      {waitlistEntry?.status !== "WAITING" && (event.is_paid || selectedSessionIds.length > 0) && (
+        <div className="ev-session-charge-summary">
+          <strong>Registration amount</strong>
+          {event.is_paid && (
+            <div>
+              <span>Event admission</span>
+              <span>{formatMoney(event.price, event.currency || "INR")}</span>
+            </div>
+          )}
+          {sessions
+            .filter((session) => selectedSessionIds.includes(Number(session.session_id)))
+            .map((session) => (
+              <div key={session.session_id}>
+                <span>{session.session_name}</span>
+                <span>{formatMoney(session.price, event.currency || "INR")}</span>
+              </div>
+            ))}
+          <div className="ev-session-charge-total">
+            <span>Total</span>
+            <span>{showPrice ? formatMoney(registrationTotal, event.currency || "INR") : "Free"}</span>
+          </div>
+        </div>
+      )}
+
+      {fields.length > 0 && waitlistEntry?.status !== "WAITING" && (
         <div className="ev-fields">
           {[...fields]
             .sort((a, b) => Number(a.display_order || 1) - Number(b.display_order || 1))
@@ -1356,41 +1572,12 @@ const renderRegistered = () => (
       )}
 
       {error && (
-        <div 
-          className="ev-inline-error" 
-          role="alert" 
-          style={{ 
-            display: "flex", 
-            flexDirection: "column", 
-            gap: "6px", 
-            padding: "0.75rem", 
-            background: "#fef2f2", 
-            border: "1px solid #fecaca", 
-            borderRadius: "8px", 
-            color: "#991b1b",
-            marginTop: "10px",
-            marginBottom: "10px"
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <span style={{ display: "flex", alignItems: "center", gap: "6px", fontWeight: "600", fontSize: "0.9rem" }}>
-              <AlertCircle size={16} /> {error}
-            </span>
-            <button 
-              type="button" 
-              onClick={() => setError("")} 
-              aria-label="Dismiss error"
-              style={{ background: "none", border: "none", cursor: "pointer", color: "#991b1b", padding: "2px" }}
-            >
-              <X size={14} />
-            </button>
-          </div>
-
-          {/already registered/i.test(error) && (
-            <p style={{ fontSize: "0.8rem", margin: 0, color: "#7f1d1d", lineHeight: "1.4" }}>
-              💡 <strong>Note:</strong> Under our 24-hour refund policy, if you cancel your current registration, your record will be updated, and you will be able to re-register for this event.
-            </p>
-          )}
+        <div className="ev-inline-error" role="alert">
+          <AlertCircle size={16} />
+          <span>{error}</span>
+          <button type="button" onClick={() => setError("")} aria-label="Dismiss error">
+            <X size={14} />
+          </button>
         </div>
       )}
 
@@ -1407,15 +1594,40 @@ const renderRegistered = () => (
         <div className="ev-closed">
           <Flag size={16} /> Registration is closed because this event has ended.
         </div>
-      ) : (
-        <>
-          <button type="submit" className="ev-btn" disabled={submitting}>
-            {submitting ? (
-              <><LoaderCircle size={17} className="ev-spin" /> Processing...</>
+      ) : waitlistEntry?.status === "WAITING" ? (
+          <p className="ev-waitlist-form-note">
+            You’re all set. We’ll let you know when a seat is available.
+          </p>
+        ) : canJoinWaitlist && !hasWaitlistOffer ? (
+          <div className="ev-waitlist-full">
+            <div>
+              <strong>This event is currently full</strong>
+              <span>Join the waitlist and we’ll contact you if a seat opens.</span>
+            </div>
+            <button
+              type="button"
+              className="ev-btn"
+              onClick={handleJoinWaitlist}
+              disabled={waitlistSubmitting}
+            >
+              {waitlistSubmitting ? (
+                <><LoaderCircle size={17} className="ev-spin" /> Joining waitlist…</>
+              ) : (
+                <><Users size={17} /> Join the waitlist</>
+              )}
+            </button>
+          </div>
+        ) : (
+          <>
+            <button type="submit" className="ev-btn" disabled={submitting || waitlistSubmitting}>
+              {submitting ? (
+                <><LoaderCircle size={17} className="ev-spin" /> Processing...</>
+              ) : hasWaitlistOffer ? (
+                <><Ticket size={17} /> Claim your seat</>
+              ) : showPrice ? (
+              <><CreditCard size={17} /> Register and pay</>
             ) : rsvpEvent ? (
               <><CalendarCheck size={17} /> Confirm RSVP</>
-            ) : event.is_paid ? (
-              <><CreditCard size={17} /> Register and pay</>
             ) : (
               <><CheckCircle2 size={17} /> Complete registration</>
             )}
@@ -1522,6 +1734,17 @@ const renderRegistered = () => (
                   now={now}
                   loading={sessionsLoading}
                   error={sessionsError}
+                  selectedSessionIds={selectedSessionIds}
+                  onToggleSession={(session) => {
+                    if (session.registration_open === false
+                      || (session.capacity != null && Number(session.capacity_remaining) <= 0)) return;
+                    setSelectedSessionIds((previous) => (
+                      previous.includes(Number(session.session_id))
+                        ? previous.filter((id) => Number(id) !== Number(session.session_id))
+                        : [...previous, Number(session.session_id)]
+                    ));
+                  }}
+                  currency={event.currency || "INR"}
                 />
               )}
 

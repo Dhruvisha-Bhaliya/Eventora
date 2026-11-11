@@ -2,6 +2,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     BigInteger,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Integer,
@@ -93,4 +94,11 @@ class WaitlistEntry(Base):
     promoted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('WAITING', 'PROMOTED', 'CANCELLED', 'EXPIRED')",
+            name="chk_waitlist_status",
+        ),
     )

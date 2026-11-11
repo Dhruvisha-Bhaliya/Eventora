@@ -10,6 +10,7 @@ import {
   ListOrdered,
   Tag,
   Users,
+  Info,
 } from 'lucide-react';
 import {
   getAdminEvents,
@@ -28,6 +29,11 @@ const EMPTY_FORM = {
   description: '',
   start_datetime: '',
   end_datetime: '',
+  venue_name: '',
+  price: '0.00',
+  is_optional: false,
+  capacity: '',
+  registration_open: true,
   display_order: 1,
 };
 
@@ -338,6 +344,11 @@ export default function EventSessions() {
         description: formData.description.trim(),
         start_datetime: start.toISOString(),
         end_datetime: end.toISOString(),
+        venue_name: formData.venue_name.trim(),
+        price: formData.price || '0.00',
+        is_optional: Boolean(formData.is_optional),
+        capacity: formData.capacity ? Number(formData.capacity) : null,
+        registration_open: Boolean(formData.registration_open),
         display_order: displayOrder,
       };
 
@@ -383,6 +394,11 @@ export default function EventSessions() {
       description: session.description || '',
       start_datetime: toInputValue(session.start_datetime),
       end_datetime: toInputValue(session.end_datetime),
+      venue_name: session.venue_name || '',
+      price: session.price || '0.00',
+      is_optional: Boolean(session.is_optional),
+      capacity: session.capacity ?? '',
+      registration_open: session.registration_open !== false,
       display_order: session.display_order || 1,
     });
     setSessionSpeakers([]);
@@ -431,9 +447,11 @@ export default function EventSessions() {
   return (
     <div className="event-sessions-page">
       <div className="event-sessions-header">
+        <div className="event-sessions-heading-icon"><ListOrdered size={22} /></div>
         <div>
+          <span className="event-sessions-eyebrow">EVENT PLANNING</span>
           <h1>Event Sessions</h1>
-          <p>Manage functions, sessions, schedules, and assigned speakers.</p>
+          <p>Build your event timeline, set attendee access and pricing, and assign speakers.</p>
         </div>
       </div>
 
@@ -480,11 +498,16 @@ export default function EventSessions() {
             </div>
           </div>
 
+          <div className="session-policy-note">
+            <Info size={18} />
+            <p><strong>How attendee choices work</strong> Required sessions are added automatically. Mark a session optional when attendees can add or skip it; use this for sessions they can choose instead of a required activity. You can close registration or set a capacity at any time.</p>
+          </div>
+
           <div className="event-session-form-card">
             <div className="form-card-header">
               <div>
                 <h2>{editingSessionId ? 'Edit Session' : 'Add Session'}</h2>
-                <p>You can schedule multiple sessions and assign people to each session.</p>
+                <p>Set the schedule, attendee access and session-specific details.</p>
               </div>
               {editingSessionId && <button type="button" className="cancel-edit-btn" onClick={handleCancelEdit}><X size={15} />Cancel Edit</button>}
             </div>
@@ -509,10 +532,39 @@ export default function EventSessions() {
                 <input type="datetime-local" name="end_datetime" value={formData.end_datetime} onChange={handleChange} required />
                 {formData.end_datetime && <small className="field-hint">{formatDateTime12(formData.end_datetime)}</small>}
               </div>
+              <div className="form-group">
+                <label>Venue</label>
+                <input type="text" name="venue_name" value={formData.venue_name} onChange={handleChange} placeholder="Session venue" maxLength={150} />
+              </div>
+              <div className="form-group">
+                <label>Session Price</label>
+                <input type="number" name="price" value={formData.price} onChange={handleChange} min="0" max="99999999.99" step="0.01" required />
+                <small className="field-hint">Set 0.00 for free or included.</small>
+              </div>
+              <div className="form-group">
+                <label>Session Capacity</label>
+                <input type="number" name="capacity" value={formData.capacity} onChange={handleChange} min="1" step="1" placeholder="Use event capacity" />
+              </div>
+              <div className="form-group session-access-options">
+                <span className="session-access-heading">Attendee access</span>
+                <label>
+                  <input type="checkbox" name="is_optional" checked={formData.is_optional} onChange={(event) => setFormData((previous) => ({ ...previous, is_optional: event.target.checked }))} />
+                  Optional — attendee chooses whether to attend
+                </label>
+                <label>
+                  <input type="checkbox" name="registration_open" checked={formData.registration_open} onChange={(event) => setFormData((previous) => ({ ...previous, registration_open: event.target.checked }))} />
+                  Registration is open for this session
+                </label>
+              </div>
               <div className="form-group description-field">
                 <label>Description</label>
                 <textarea name="description" value={formData.description} onChange={handleChange} placeholder="Enter session description" rows="3" />
               </div>
+              {formData.start_datetime && formData.end_datetime && (
+                <div className="session-duration-summary">
+                  Duration: {Math.max(0, Math.round((new Date(formData.end_datetime) - new Date(formData.start_datetime)) / 60000))} minutes
+                </div>
+              )}
 
               <div className="form-group description-field session-speakers-field">
                 <label className="field-title"><Users size={16} /> Assign Speakers / Mentors / Judges</label>
@@ -578,11 +630,11 @@ export default function EventSessions() {
             ) : (
               <div className="sessions-table-wrapper">
                 <table className="sessions-table">
-                  <thead><tr><th>#</th><th>Session</th><th>Time</th><th>Actions</th></tr></thead>
+                  <thead><tr><th>#</th><th>Session</th><th>Time &amp; venue</th><th>Attendee access</th><th>Actions</th></tr></thead>
                   <tbody>
                     {dayGroups.map((group) => (
                       <Fragment key={group.key}>
-                        <tr className="day-row"><td colSpan={4}><strong>{group.ms === null ? 'Date not set' : formatDayHeading(group.ms)}</strong><em>{group.items.length} {group.items.length === 1 ? 'session' : 'sessions'}</em></td></tr>
+                        <tr className="day-row"><td colSpan={5}><strong>{group.ms === null ? 'Date not set' : formatDayHeading(group.ms)}</strong><em>{group.items.length} {group.items.length === 1 ? 'session' : 'sessions'}</em></td></tr>
                         {group.items.map((session) => {
                           const start = toMs(session.start_datetime);
                           const end = toMs(session.end_datetime);
@@ -591,7 +643,12 @@ export default function EventSessions() {
                             <tr key={session.session_id}>
                               <td><span className="order-number">{session.display_order}</span></td>
                               <td><div className="session-name">{session.session_name}</div>{session.description && <div className="session-description">{session.description}</div>}</td>
-                              <td><div className="schedule-item"><Clock size={15} /><div>{formatTime12(session.start_datetime)} - {sameDay ? formatTime12(session.end_datetime) : formatDateTime12(session.end_datetime)}</div></div></td>
+                              <td><div className="schedule-item"><Clock size={15} /><div>{formatTime12(session.start_datetime)} - {sameDay ? formatTime12(session.end_datetime) : formatDateTime12(session.end_datetime)}{session.venue_name && <small>{session.venue_name}</small>}</div></div></td>
+                              <td>
+                                <span className="session-price-label">{Number(session.price || 0) > 0 ? `${selectedEvent.currency || 'INR'} ${Number(session.price).toFixed(2)}` : 'Free / included'}</span>
+                                <span className={`session-access-badge ${session.is_optional ? 'is-optional' : 'is-required'}`}>{session.is_optional ? 'Attendee choice' : 'Required'}</span>
+                                <small className="session-access-label">{session.registration_open === false ? 'Registration closed' : 'Registration open'}{session.capacity ? ` · Capacity ${session.capacity}` : ''}</small>
+                              </td>
                               <td><div className="table-actions">
                                 <button type="button" className="edit-btn" onClick={() => handleEdit(session)} title="Edit session" aria-label="Edit session"><Edit size={15} /></button>
                                 <button type="button" className="delete-btn" onClick={() => handleDelete(session.session_id)} title="Delete session" aria-label="Delete session"><Trash2 size={15} /></button>
