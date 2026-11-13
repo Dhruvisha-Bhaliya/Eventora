@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.database import get_db
 
 from app.models.events import Event
+from app.models.event_attendance_settings import EventAttendanceSettings
 from app.models.users import User
 from app.models.registrations import Registration
 from app.models.event_custom_fields import EventCustomField
@@ -23,6 +24,7 @@ from app.models.event_speaker import EventSpeaker
 from app.models.event_sessions import EventSession
 from app.models.refunds import Refund
 from app.models.payments import Payment
+from app.models.notifications import Notification
 from app.services.event_session_storage import (
     delete_registration_sessions,
     get_all_registration_sessions,
@@ -30,6 +32,7 @@ from app.services.event_session_storage import (
     get_registration_sessions,
     save_registration_sessions,
 )
+from app.services.payment_service import issue_ticket
 from app.services.waitlist_service import (
     active_waitlist_offer_count,
     expire_waitlist_offers,
@@ -126,9 +129,21 @@ def get_registration_form(
     # 4. Get Event Capabilities
     # --------------------------------------------------------
 
-    capabilities = get_event_capabilities(
-        event.event_type
+    capabilities = dict(
+        get_event_capabilities(event.event_type)
     )
+    attendance_settings = (
+        db.query(EventAttendanceSettings)
+        .filter(
+            EventAttendanceSettings.event_id == event.event_id,
+            EventAttendanceSettings.enabled.is_(True),
+        )
+        .first()
+    )
+    if attendance_settings:
+        capabilities["attendance"] = True
+        capabilities["ticket"] = True
+        capabilities["qr"] = True
 
     capacity_remaining = max(
         0,
@@ -837,6 +852,59 @@ async def create_registration(
 
     # Generate / assign registration_id
     db.flush()
+    db.add(
+        Notification(
+            user_id=current_user.user_id,
+            event_id=event.event_id,
+            title=(
+                "Registration confirmed"
+                if registration.status == "CONFIRMED"
+                else "Complete your event registration"
+            ),
+            message=(
+                f"Your registration for {event.title} is confirmed."
+                if registration.status == "CONFIRMED"
+                else f"Your registration for {event.title} is waiting for payment."
+            ),
+            notification_type=(
+                "REGISTRATION_CONFIRMED"
+                if registration.status == "CONFIRMED"
+                else "REGISTRATION_PENDING_PAYMENT"
+            ),
+        )
+    )
+    db.add(
+        Notification(
+            user_id=event.organizer_id,
+            event_id=event.event_id,
+            title=(
+                "New attendee registration"
+                if registration.status == "CONFIRMED"
+                else "Registration awaiting payment"
+            ),
+            message=(
+                f"{current_user.full_name} registered for {event.title}."
+                if registration.status == "CONFIRMED"
+                else (
+                    f"{current_user.full_name} started registering for "
+                    f"{event.title} and is waiting for payment."
+                )
+            ),
+            notification_type="ORGANIZER_REGISTRATION",
+        )
+    )
+
+    if registration.status == "CONFIRMED":
+        attendance_enabled = (
+            db.query(EventAttendanceSettings)
+            .filter(
+                EventAttendanceSettings.event_id == event.event_id,
+                EventAttendanceSettings.enabled.is_(True),
+            )
+            .first()
+        )
+        if attendance_enabled:
+            issue_ticket(db, registration)
 
     if has_seat_offer:
         waitlist_entry.registration_id = registration.registration_id

@@ -60,5 +60,30 @@
     "base_event_amount": "499.00",
     "session_total": "0.00",
     "total_amount": "499.00"
+  },
+  "9": {
+    "event_id": 9,
+    "sessions": [],
+    "base_event_amount": "299.00",
+    "session_total": "0.00",
+    "total_amount": "299.00"
+  },
+  "10": {
+    "event_id": 4,
+    "sessions": [
+      {
+        "session_id": 14,
+        "session_name": "Presentation",
+        "description": "Presenting Full Stack Development tools",
+        "start_datetime": "2026-11-15T09:00:00+05:30",
+        "end_datetime": "2026-11-15T10:00:00+05:30",
+        "venue_name": "IT Innovation Hub",
+        "price": "0.00",
+        "is_optional": false
+      }
+    ],
+    "base_event_amount": "0.00",
+    "session_total": "0.00",
+    "total_amount": "0.00"
   }
 }

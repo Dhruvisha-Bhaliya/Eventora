@@ -124,6 +124,18 @@ def join_waitlist(
             notification_type="WAITLIST_JOINED",
         )
     )
+    db.add(
+        Notification(
+            user_id=event.organizer_id,
+            event_id=event_id,
+            title="Attendee joined the waitlist",
+            message=(
+                f"{current_user.full_name} joined the waitlist for {event.title} "
+                f"(position {position})."
+            ),
+            notification_type="ORGANIZER_WAITLIST_JOINED",
+        )
+    )
     db.commit()
     db.refresh(entry)
     return serialize_waitlist_entry(entry, event)

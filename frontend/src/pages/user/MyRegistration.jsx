@@ -19,9 +19,11 @@ import {
   Phone,
   Users,
   Flag,
+  ScanLine,
 } from "lucide-react";
 
 import {
+  API_BASE_URL,
   getMyRegistrations,
   getMyRegistration,
   getEventRegistrationFields,
@@ -29,11 +31,10 @@ import {
   getPaymentStatus,
   getRegistrationTicket,
   getAuthToken,
+  getMyAttendanceEvents,
 } from "../../services/api";
 
 import "../../styles/user/MyRegistrations.css";
-
-const API_BASE_URL = "http://localhost:8000";
 
 const resolveImage = (url) => {
   if (!url) return null;
@@ -63,6 +64,7 @@ const MyRegistration = () => {
   const navigate = useNavigate();
 
   const [registrations, setRegistrations] = useState([]);
+  const [attendanceEvents, setAttendanceEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -91,6 +93,11 @@ const MyRegistration = () => {
       setError("");
       const data = await getMyRegistrations();
       setRegistrations(Array.isArray(data) ? data : []);
+      try {
+        setAttendanceEvents(await getMyAttendanceEvents());
+      } catch (attendanceError) {
+        console.warn("Could not load attendee check-in status:", attendanceError);
+      }
     } catch (err) {
       console.error("Failed to load registrations:", err);
       setError(err.message || "Failed to load registrations.");
@@ -114,6 +121,17 @@ const MyRegistration = () => {
       hour: "2-digit",
       minute: "2-digit",
       hour12: true,
+    });
+  };
+
+  const formatCheckInTime = (value) => {
+    if (!value) return "";
+    return new Date(value).toLocaleString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
     });
   };
 
@@ -143,6 +161,13 @@ const MyRegistration = () => {
 
   const displayedRegistrations =
     activeTab === "upcoming" ? upcomingRegistrations : pastRegistrations;
+  const attendanceForRegistration = (registrationId) =>
+    attendanceEvents.find(
+      (item) => item.registration_id === registrationId
+    );
+  const selectedTicketAttendance = attendanceForRegistration(
+    selectedTicket?.registration_id
+  );
 
   // ---------------------------------------------------------
   // Handle View Details (Loads complete info)
@@ -449,6 +474,70 @@ const MyRegistration = () => {
                   </strong>
                 </div>
               </div>
+
+              {attendanceForRegistration(selectedRegistration.registration_id)
+                ?.attendance_enabled && (
+                <section className="registration-attendance-status">
+                  <div className="registration-attendance-icon">
+                    <CheckCircle2 size={20} />
+                  </div>
+                  <div className="registration-attendance-copy">
+                    <span>EVENT ENTRY CHECK-IN</span>
+                    <strong>
+                      {attendanceForRegistration(selectedRegistration.registration_id)
+                        ?.checked_in
+                        ? "Entry checked in"
+                        : attendanceForRegistration(
+                            selectedRegistration.registration_id
+                          )?.check_in_open
+                          ? "Entry check-in pending"
+                          : "Check-in closed"}
+                    </strong>
+                    <small>
+                      {attendanceForRegistration(selectedRegistration.registration_id)
+                        ?.checked_in
+                        ? `Recorded ${formatCheckInTime(
+                            attendanceForRegistration(
+                              selectedRegistration.registration_id
+                            )?.checked_in_at
+                          )}`
+                        : attendanceForRegistration(
+                            selectedRegistration.registration_id
+                          )?.check_in_open
+                          ? "At the venue, scan the displayed event QR or your Eventora ticket QR."
+                          : `Check-in closed at ${formatCheckInTime(
+                              attendanceForRegistration(
+                                selectedRegistration.registration_id
+                              )?.attendance_closes_at
+                            )}.`}
+                    </small>
+                  </div>
+                  {!attendanceForRegistration(selectedRegistration.registration_id)
+                    ?.checked_in && (
+                    <button
+                      type="button"
+                      className="registration-attendance-scan"
+                      disabled={
+                        !attendanceForRegistration(
+                          selectedRegistration.registration_id
+                        )?.check_in_open
+                      }
+                      onClick={() =>
+                        navigate(
+                          `/my-registration/attendance/scanner?event_id=${selectedRegistration.event_id}`
+                        )
+                      }
+                    >
+                      <ScanLine size={16} />
+                      {attendanceForRegistration(
+                        selectedRegistration.registration_id
+                      )?.check_in_open
+                        ? "Check in now"
+                        : "Check-in closed"}
+                    </button>
+                  )}
+                </section>
+              )}
 
               {(registrationDetails?.sessions?.sessions || selectedRegistration.sessions?.sessions)?.length > 0 && (
                 <section className="my-session-summary">
@@ -959,6 +1048,34 @@ const MyRegistration = () => {
                             <Ticket size={16} /> View Ticket Pass
                           </button>
                         )}
+                        {isConfirmed &&
+                          attendanceForRegistration(registration.registration_id)
+                            ?.attendance_enabled && (
+                            <button
+                              className="attendee-checkin-button"
+                              disabled={
+                                attendanceForRegistration(registration.registration_id)
+                                  ?.checked_in ||
+                                !attendanceForRegistration(registration.registration_id)
+                                  ?.check_in_open
+                              }
+                              onClick={() =>
+                                navigate(
+                                  `/my-registration/attendance/scanner?event_id=${registration.event_id}`
+                                )
+                              }
+                            >
+                              {attendanceForRegistration(registration.registration_id)
+                                ?.checked_in ? (
+                                <><CheckCircle2 size={16} /> Entry checked in</>
+                              ) : !attendanceForRegistration(registration.registration_id)
+                                ?.check_in_open ? (
+                                <><Clock3 size={16} /> Check-in closed</>
+                              ) : (
+                                <><ScanLine size={16} /> Check in</>
+                              )}
+                            </button>
+                          )}
 
                         <button
                           className="view-registration-btn"
@@ -1175,7 +1292,11 @@ const MyRegistration = () => {
               includeMargin={false}
             />
           </div>
-          <div className="tkt-qr-label">Scan for Entry</div>
+          <div className="tkt-qr-label">
+            {selectedTicketAttendance?.attendance_enabled
+              ? "Your Event Entry Ticket QR"
+              : "Scan for Entry"}
+          </div>
           <small
             style={{
               color: "#64748b",
@@ -1183,8 +1304,24 @@ const MyRegistration = () => {
               marginTop: "4px",
             }}
           >
-            Present at Gate
+            {selectedTicketAttendance?.attendance_enabled
+              ? "Scan here for self check-in or present at the gate."
+              : "Present at Gate"}
           </small>
+          {selectedTicketAttendance?.attendance_enabled && (
+            <div className="ticket-attendance-state">
+              <strong>
+                {selectedTicketAttendance.checked_in
+                  ? "Entry checked in"
+                  : "Entry check-in pending"}
+              </strong>
+              <span>
+                {selectedTicketAttendance.checked_in
+                  ? formatCheckInTime(selectedTicketAttendance.checked_in_at)
+                  : "Scan this ticket QR or the live event QR at the venue."}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 

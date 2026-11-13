@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { Search, Bell, ChevronDown } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Search, ChevronDown } from 'lucide-react';
 import { getCurrentUser } from '../../services/api';
+import NotificationCenter from '../NotificationCenter';
 import '../../styles/admin/adminDashboard.css';
 
 const Header = () => {
@@ -56,11 +57,7 @@ const Header = () => {
 
       <div className="header-right">
 
-        {/* Notification */}
-        <button className="header-notify-btn">
-          <Bell size={20} />
-          <span className="header-notify-badge"></span>
-        </button>
+        <NotificationCenter role="organizer" />
 
 
         {/* Logged-in Organizer */}

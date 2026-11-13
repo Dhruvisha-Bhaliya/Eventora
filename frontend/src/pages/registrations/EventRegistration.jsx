@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { QRCodeCanvas } from "qrcode.react";
 import {
@@ -27,6 +27,7 @@ import {
 import MainLayout from "../../layouts/user/MainLayout";
 
 import {
+  API_BASE_URL,
   getEventRegistrationFields,
   getMyRegistration,
   getMyTicket,
@@ -41,11 +42,10 @@ import {
   getMyEventWaitlist,
   joinEventWaitlist,
   leaveEventWaitlist,
+  trackEventView,
 } from "../../services/api";
 
 import "../../styles/user/EventRegistration.css";
-
-const API_BASE_URL = "http://localhost:8000";
 
 /* =========================================================
    Helpers
@@ -834,6 +834,7 @@ const MapModal = ({ event, onClose }) => {
 ========================================================= */
 
 const EventRegistration = () => {
+  const trackedEventRef = useRef(null);
   const { eventId } = useParams();
   const navigate = useNavigate();
   const now = useNow(1000);
@@ -904,6 +905,15 @@ const EventRegistration = () => {
       setSessionsLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (!getAuthToken() || profile?.role !== "ATTENDEE") return;
+    if (trackedEventRef.current === eventId) return;
+    trackedEventRef.current = eventId;
+    trackEventView(eventId).catch((viewError) => {
+      console.error("Failed to record event view:", viewError);
+    });
+  }, [eventId, profile?.role]);
 
   const loadRegistrationData = useCallback(async () => {
     setLoading(true);

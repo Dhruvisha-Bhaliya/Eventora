@@ -7,6 +7,7 @@ import {
   SlidersHorizontal,
   Mic,
   Users,
+  ClipboardCheck,
   ListOrdered,
   UserCircle,
   LogOut
@@ -28,8 +29,8 @@ const Sidebar = () => {
     { name: 'Event Speakers', path: '/admin/event-speakers', icon: Mic },
 
     { name: 'Participants', path: '/admin/participants', icon: Users },
+    { name: 'Attendance', path: '/admin/attendance', icon: ClipboardCheck },
     { name: 'Waitlist', path: '/admin/waitlist', icon: ListOrdered },
-    // { name: 'Attendance', path: '/admin/attendance', icon: CheckSquare },
     // { name: 'Notifications', path: '/admin/notifications', icon: Bell },
     // { name: 'Reports', path: '/admin/reports', icon: BarChart3 },
     { name: 'Profile', path: '/admin/profile', icon: UserCircle },

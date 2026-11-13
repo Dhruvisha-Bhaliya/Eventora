@@ -95,6 +95,18 @@ def promote_next_waitlist_entry(db: Session, event: Event) -> WaitlistEntry | No
             notification_type="WAITLIST_OFFER",
         )
     )
+    db.add(
+        Notification(
+            user_id=event.organizer_id,
+            event_id=event.event_id,
+            title="Waitlist seat offer sent",
+            message=(
+                f"A seat offer was sent to the next attendee on the "
+                f"waitlist for {event.title}."
+            ),
+            notification_type="ORGANIZER_WAITLIST_OFFER",
+        )
+    )
     return entry
 
 
