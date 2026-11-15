@@ -34,6 +34,7 @@ import About from './pages/user/About';
 import Favourite from './pages/user/Favourite';
 import CreateEvent from './pages/admin/CreateEvent';
 import WaitlistManagement from './pages/admin/WaitlistManagement';
+import EventAnnouncements from './pages/admin/EventAnnouncements';
 
 function App() {
   return (
@@ -96,6 +97,7 @@ function App() {
         <Route path="events" element={<ManageEvents />} />
         <Route path="participants" element={<Participants/>}/>
         <Route path="waitlist" element={<WaitlistManagement />} />
+        <Route path="announcements" element={<EventAnnouncements />} />
         <Route path="attendance" element={<Attendance />} />
         <Route path="notifications" element={<Notifications />} />
         <Route path="reports" element={<Reports />} />

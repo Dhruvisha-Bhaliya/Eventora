@@ -19,6 +19,7 @@ from app.models.event_attendance_settings import EventAttendanceSettings
 from app.models.event_attendance_cutoffs import EventAttendanceCutoff
 from app.models.event_check_in_codes import EventCheckInCode
 from app.models.event_views import EventView
+from app.models.event_announcements import EventAnnouncement
 
 from app.routers.registrations import router as registrations_router
 from app.routers.auth import router as auth_router
@@ -36,6 +37,7 @@ from app.routers.payment import router as payments_router
 from app.routers.admin.admin_dashboard import router as admin_dashboard_router
 from app.routers.waitlist import router as waitlist_router
 from app.routers.notifications import router as notifications_router
+from app.routers.announcements import router as announcements_router
 
 app = FastAPI()
 
@@ -88,6 +90,7 @@ app.include_router(payments_router, prefix="/api")
 app.include_router(admin_dashboard_router)
 app.include_router(waitlist_router)
 app.include_router(notifications_router)
+app.include_router(announcements_router)
 
 @app.get("/")
 def test_database():

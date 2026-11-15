@@ -561,6 +561,127 @@
   background: #f5fbf7;
 }
 
+.attendee-event-pulse {
+  overflow: hidden;
+  margin: 18px 0 22px;
+  border: 1px solid #dcebe1;
+  border-radius: 15px;
+  background:
+    radial-gradient(circle at 100% 0, rgba(214, 242, 221, 0.45), transparent 33%),
+    #fff;
+  box-shadow: 0 5px 18px rgba(20, 55, 47, 0.045);
+}
+
+.attendee-pulse-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 15px 18px;
+  border-bottom: 1px solid #e9f0eb;
+}
+
+.attendee-pulse-icon {
+  display: grid;
+  width: 39px;
+  height: 39px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 12px;
+  background: #e7f6ec;
+  color: #14825e;
+}
+
+.attendee-pulse-kicker {
+  color: #789287;
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+}
+
+.attendee-pulse-heading h2 {
+  margin: 3px 0 0;
+  color: #183f34;
+  font-size: 16px;
+  font-weight: 780;
+}
+
+.attendee-pulse-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 6px 8px;
+  border: 1px solid #d5efdc;
+  border-radius: 999px;
+  background: #f4fbf5;
+  color: #16835c;
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.attendee-pulse-list {
+  display: grid;
+  gap: 0;
+  padding: 5px 18px 8px;
+}
+
+.attendee-pulse-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 15px minmax(0, 1fr);
+  gap: 11px;
+  padding: 13px 0;
+}
+
+.attendee-pulse-item:not(:last-child)::after {
+  position: absolute;
+  top: 25px;
+  bottom: -8px;
+  left: 6px;
+  width: 1px;
+  background: #d7eadc;
+  content: "";
+}
+
+.attendee-pulse-node {
+  position: relative;
+  z-index: 1;
+  width: 13px;
+  height: 13px;
+  margin-top: 3px;
+  border: 1px solid #a9d8b8;
+  border-radius: 50%;
+  background: radial-gradient(circle, #16855e 0 3px, #fff 3.5px);
+}
+
+.attendee-pulse-item time {
+  color: #87988e;
+  font-size: 9px;
+}
+
+.attendee-pulse-item h3 {
+  margin: 4px 0 5px;
+  color: #244a39;
+  font-size: 13px;
+  font-weight: 780;
+}
+
+.attendee-pulse-item p {
+  margin: 0;
+  color: #63776c;
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.attendee-pulse-empty {
+  padding: 15px 19px;
+  color: #83958a;
+  font-size: 11px;
+}
+
 .registration-attendance-icon {
   display: grid;
   width: 38px;

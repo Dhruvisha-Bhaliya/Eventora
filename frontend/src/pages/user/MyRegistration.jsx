@@ -20,6 +20,8 @@ import {
   Users,
   Flag,
   ScanLine,
+  Megaphone,
+  Sparkles,
 } from "lucide-react";
 
 import {
@@ -32,6 +34,7 @@ import {
   getRegistrationTicket,
   getAuthToken,
   getMyAttendanceEvents,
+  getEventAnnouncements,
 } from "../../services/api";
 
 import "../../styles/user/MyRegistrations.css";
@@ -77,6 +80,9 @@ const MyRegistration = () => {
   const [profile, setProfile] = useState(null);
   const [payment, setPayment] = useState(null);
   const [ticketDetails, setTicketDetails] = useState(null);
+  const [eventAnnouncements, setEventAnnouncements] = useState([]);
+  const [announcementsLoading, setAnnouncementsLoading] = useState(false);
+  const [announcementsError, setAnnouncementsError] = useState("");
   const [detailsLoading, setDetailsLoading] = useState(false);
 
   // Ticket Modal state (for quick ticket view)
@@ -177,12 +183,24 @@ const MyRegistration = () => {
       setDetailsLoading(true);
       setError("");
       setSelectedRegistration(registration);
+      setEventAnnouncements([]);
+      setAnnouncementsError("");
+      setAnnouncementsLoading(true);
 
       // 1. Registration specific details
       const registrationData = await getMyRegistration(registration.event_id);
 
       // 2. Complete event information (overview, sessions, speakers, food menu, etc.)
       const eventData = await getEventRegistrationFields(registration.event_id);
+      try {
+        const announcementData = await getEventAnnouncements(registration.event_id);
+        setEventAnnouncements(announcementData.announcements || []);
+      } catch (announcementError) {
+        console.warn("Could not load event announcements:", announcementError);
+        setAnnouncementsError("Event updates could not be loaded right now.");
+      } finally {
+        setAnnouncementsLoading(false);
+      }
 
       // 3. Logged-in attendee profile
       let profileData = null;
@@ -222,6 +240,7 @@ const MyRegistration = () => {
       console.error("Failed to load registration details:", err);
       setError(err.message || "Failed to load registration details.");
     } finally {
+      setAnnouncementsLoading(false);
       setDetailsLoading(false);
     }
   };
@@ -233,6 +252,9 @@ const MyRegistration = () => {
     setProfile(null);
     setPayment(null);
     setTicketDetails(null);
+    setEventAnnouncements([]);
+    setAnnouncementsError("");
+    setAnnouncementsLoading(false);
     setError("");
   };
 
@@ -535,6 +557,64 @@ const MyRegistration = () => {
                         ? "Check in now"
                         : "Check-in closed"}
                     </button>
+                  )}
+                </section>
+              )}
+
+              {selectedRegistration.status === "CONFIRMED" && (
+                <section className="attendee-event-pulse">
+                  <div className="attendee-pulse-heading">
+                    <span className="attendee-pulse-icon">
+                      <Megaphone size={18} />
+                    </span>
+                    <div>
+                      <span className="attendee-pulse-kicker">
+                        DIRECT FROM YOUR ORGANIZER
+                      </span>
+                      <h2>Event Pulse</h2>
+                    </div>
+                    <span className="attendee-pulse-live">
+                      <Sparkles size={12} />
+                      LIVE UPDATES
+                    </span>
+                  </div>
+                  {announcementsLoading ? (
+                    <p className="attendee-pulse-empty">Checking for updates…</p>
+                  ) : announcementsError ? (
+                    <p className="attendee-pulse-empty">
+                      {announcementsError}
+                    </p>
+                  ) : eventAnnouncements.length === 0 ? (
+                    <p className="attendee-pulse-empty">
+                      No organizer updates yet. New event information will appear here.
+                    </p>
+                  ) : (
+                    <div className="attendee-pulse-list">
+                      {eventAnnouncements.map((announcement) => (
+                        <article
+                          className="attendee-pulse-item"
+                          key={announcement.announcement_id}
+                        >
+                          <span className="attendee-pulse-node" />
+                          <div>
+                            <time>
+                              {new Date(announcement.created_at).toLocaleString(
+                                "en-IN",
+                                {
+                                  day: "2-digit",
+                                  month: "short",
+                                  year: "numeric",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                }
+                              )}
+                            </time>
+                            <h3>{announcement.title}</h3>
+                            <p>{announcement.message}</p>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
                   )}
                 </section>
               )}

@@ -26,6 +26,15 @@ registration page at least twice without registering receive reminders 6 hours
 and 1 hour before its registration deadline. The notification center refreshes
 while the user is signed in and the app is open.
 
+## Event Pulse announcements
+
+Organizers can open **Event Pulse** in the dashboard to publish an update for
+one of their published events. Each update is saved in `event_announcements`,
+sent to confirmed attendees through their notification bell, and shown in the
+event's **My Registrations** details. Only the event's organizer can publish
+updates, and attendees must have a confirmed registration to read the event
+update feed.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

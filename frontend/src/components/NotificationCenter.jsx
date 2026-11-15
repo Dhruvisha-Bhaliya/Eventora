@@ -6,6 +6,7 @@ import {
   CheckCheck,
   Clock3,
   CreditCard,
+  Megaphone,
   RotateCcw,
   ShieldCheck,
   Ticket,
@@ -31,6 +32,9 @@ const notificationPath = (notification, role) => {
       return '/admin/waitlist';
     }
     return '/admin/participants';
+  }
+  if (notification.notification_type === 'EVENT_ANNOUNCEMENT') {
+    return '/my-registration';
   }
   if (notification.event_id) {
     return `/events/${notification.event_id}/register`;
@@ -72,6 +76,9 @@ const getNotificationPresentation = (type = '') => {
   }
   if (type.includes('EVENT_CREATED')) {
     return { Icon: CalendarDays, label: 'Event update', tone: 'event' };
+  }
+  if (type.includes('ANNOUNCEMENT')) {
+    return { Icon: Megaphone, label: 'Organizer update', tone: 'event' };
   }
   return { Icon: Bell, label: 'Eventora update', tone: 'default' };
 };

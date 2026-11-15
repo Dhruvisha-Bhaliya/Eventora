@@ -1335,6 +1335,45 @@ export const trackEventView = async (eventId) => {
   }
 };
 
+export const getEventAnnouncements = async (eventId) => {
+  const token = getAuthToken();
+  if (!token) throw new Error('You are not logged in.');
+
+  const response = await fetch(
+    `${API_BASE_URL}/announcements/events/${eventId}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    }
+  );
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to load event announcements.');
+  }
+  return data;
+};
+
+export const createEventAnnouncement = async (eventId, announcement) => {
+  const token = getAuthToken();
+  if (!token) throw new Error('You are not logged in.');
+
+  const response = await fetch(
+    `${API_BASE_URL}/announcements/events/${eventId}`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(announcement),
+    }
+  );
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to publish the event update.');
+  }
+  return data;
+};
+
 // ============================================================
 // GET EVENT FOOD MENU
 // ============================================================
