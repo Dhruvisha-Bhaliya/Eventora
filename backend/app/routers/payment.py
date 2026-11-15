@@ -16,7 +16,10 @@ from app.models.tickets import Ticket
 from app.routers.auth import get_current_user
 from app.schemas.payment import PaymentInitiate, MockPaymentComplete
 from app.services.payment_service import confirm_mock_payment
+from app.services.event_session_storage import get_registration_sessions
 from app.models.refunds import Refund
+from app.models.notifications import Notification
+from app.services.waitlist_service import promote_waitlist_if_seat_available
 
 
 router = APIRouter(prefix="/payments", tags=["Eventora Payments"])
@@ -178,7 +181,7 @@ def initiate_payment(
                 detail="Event is not available for payment",
             )
 
-        if not event.is_paid:
+        if not event.is_paid and registration.total_amount <= Decimal("0.00"):
             raise HTTPException(
                 status_code=400,
                 detail="This event does not require payment",
@@ -349,6 +352,7 @@ def complete_mock_payment(
                     "ticket_number": ticket.ticket_number,
                     "qr_token": str(ticket.qr_token),
                     "status": ticket.status,
+                    "sessions": get_registration_sessions(registration.registration_id),
                 },
             }
 
@@ -368,6 +372,33 @@ def complete_mock_payment(
             }
 
         ticket = confirm_mock_payment(db, payment, registration)
+        event = db.query(Event).filter(Event.event_id == payment.event_id).first()
+        db.add(
+            Notification(
+                user_id=current_user.user_id,
+                event_id=payment.event_id,
+                title="Payment confirmed",
+                message=(
+                    f"Your payment and registration for {event.title} are confirmed."
+                    if event
+                    else "Your event payment and registration are confirmed."
+                ),
+                notification_type="PAYMENT_CONFIRMED",
+            )
+        )
+        if event is not None:
+            db.add(
+                Notification(
+                    user_id=event.organizer_id,
+                    event_id=payment.event_id,
+                    title="Payment received",
+                    message=(
+                        f"{current_user.full_name} completed payment for "
+                        f"{event.title}."
+                    ),
+                    notification_type="ORGANIZER_PAYMENT_CONFIRMED",
+                )
+            )
         db.commit()
         db.refresh(payment)
         db.refresh(ticket)
@@ -381,6 +412,7 @@ def complete_mock_payment(
                 "ticket_number": ticket.ticket_number,
                 "qr_token": str(ticket.qr_token),
                 "status": ticket.status,
+                "sessions": get_registration_sessions(registration.registration_id),
             },
         }
 
@@ -452,6 +484,7 @@ def get_registration_ticket(
         "ticket_number": ticket.ticket_number,
         "qr_token": str(ticket.qr_token),
         "ticket_status": ticket.status,
+        "sessions": get_registration_sessions(registration.registration_id),
     }
 
 
@@ -602,6 +635,53 @@ def cancel_registration(
         # --------------------------------------------------------------
         registration.status = "CANCELLED"
         registration.cancelled_at = refund_time
+        db.add(
+            Notification(
+                user_id=current_user.user_id,
+                event_id=event.event_id,
+                title="Registration cancelled",
+                message=f"Your registration for {event.title} was cancelled.",
+                notification_type="REGISTRATION_CANCELLED",
+            )
+        )
+        db.add(
+            Notification(
+                user_id=event.organizer_id,
+                event_id=event.event_id,
+                title="Attendee cancelled a registration",
+                message=(
+                    f"{current_user.full_name} cancelled their registration "
+                    f"for {event.title}."
+                ),
+                notification_type="ORGANIZER_REGISTRATION_CANCELLED",
+            )
+        )
+        db.add_all(
+            [
+                Notification(
+                    user_id=current_user.user_id,
+                    event_id=event.event_id,
+                    title="Refund processed",
+                    message=(
+                        f"Your refund of {payment.currency} {payment.amount} "
+                        f"for {event.title} has been processed."
+                    ),
+                    notification_type="REFUND_PROCESSED",
+                ),
+                Notification(
+                    user_id=event.organizer_id,
+                    event_id=event.event_id,
+                    title="Registration refund processed",
+                    message=(
+                        f"A refund of {payment.currency} {payment.amount} "
+                        f"was processed for {current_user.full_name} ({event.title})."
+                    ),
+                    notification_type="ORGANIZER_REFUND_PROCESSED",
+                ),
+            ]
+        )
+
+        promote_waitlist_if_seat_available(db, event)
 
         # --------------------------------------------------------------
         # 9. Commit everything together

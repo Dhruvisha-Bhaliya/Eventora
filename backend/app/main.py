@@ -15,6 +15,11 @@ from app.models.speaker import Speaker
 from app.models.event_speaker import EventSpeaker
 from app.models.session_speaker import SessionSpeaker
 from app.models.event_sessions import EventSession
+from app.models.event_attendance_settings import EventAttendanceSettings
+from app.models.event_attendance_cutoffs import EventAttendanceCutoff
+from app.models.event_check_in_codes import EventCheckInCode
+from app.models.event_views import EventView
+from app.models.event_announcements import EventAnnouncement
 
 from app.routers.registrations import router as registrations_router
 from app.routers.auth import router as auth_router
@@ -30,6 +35,9 @@ from app.routers.admin.admin_speaker import router as event_speaker_router
 from app.routers.profile import router as profile_router
 from app.routers.payment import router as payments_router
 from app.routers.admin.admin_dashboard import router as admin_dashboard_router
+from app.routers.waitlist import router as waitlist_router
+from app.routers.notifications import router as notifications_router
+from app.routers.announcements import router as announcements_router
 
 app = FastAPI()
 
@@ -46,7 +54,12 @@ app.mount(
     name="uploads"
 )
 
-# Enable CORS for frontend development servers
+frontend_origins = [
+    origin.strip()
+    for origin in os.getenv("FRONTEND_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -54,6 +67,7 @@ app.add_middleware(
         "http://127.0.0.1:5173",
         "http://localhost:3000",
         "http://127.0.0.1:3000",
+        *frontend_origins,
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -74,6 +88,9 @@ app.include_router(event_speaker_router)
 app.include_router(profile_router)
 app.include_router(payments_router, prefix="/api")
 app.include_router(admin_dashboard_router)
+app.include_router(waitlist_router)
+app.include_router(notifications_router)
+app.include_router(announcements_router)
 
 @app.get("/")
 def test_database():

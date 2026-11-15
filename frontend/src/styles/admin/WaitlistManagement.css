@@ -1,0 +1,535 @@
+.waitlist-management {
+  --waitlist-ink: #172033;
+  --waitlist-muted: #667085;
+  --waitlist-line: #e7ebe8;
+  --waitlist-green: #176b48;
+  --waitlist-green-dark: #0e4d35;
+  color: var(--waitlist-ink);
+}
+
+.waitlist-management__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.waitlist-management__eyebrow {
+  display: inline-block;
+  margin-bottom: 0.45rem;
+  color: var(--waitlist-green);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+}
+
+.waitlist-management__header h1 {
+  margin: 0;
+  color: #15241d;
+  font-size: clamp(1.7rem, 3vw, 2.25rem);
+  letter-spacing: -0.045em;
+}
+
+.waitlist-management__header p {
+  margin: 0.45rem 0 0;
+  color: var(--waitlist-muted);
+  font-size: 0.92rem;
+}
+
+.waitlist-management__refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 2.6rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid #d5ded8;
+  border-radius: 0.7rem;
+  background: #fff;
+  color: #344c40;
+  font: inherit;
+  font-size: 0.83rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.waitlist-management__refresh:hover:not(:disabled) {
+  border-color: #9dc4ad;
+  background: #f5faf7;
+}
+
+.waitlist-management__refresh:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.waitlist-management .is-spinning {
+  animation: waitlist-spin 0.9s linear infinite;
+}
+
+@keyframes waitlist-spin {
+  to { transform: rotate(360deg); }
+}
+
+.waitlist-management__toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem;
+  margin-bottom: 1.15rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--waitlist-line);
+  border-radius: 0.9rem;
+  background: #fff;
+}
+
+.waitlist-management__select {
+  display: grid;
+  flex: 0 1 24rem;
+  gap: 0.4rem;
+  color: #45554b;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.waitlist-management__select select {
+  width: 100%;
+  min-height: 2.65rem;
+  padding: 0.55rem 2rem 0.55rem 0.75rem;
+  border: 1px solid #d5ded8;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: var(--waitlist-ink);
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+.waitlist-management__event-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.65rem 1rem;
+  padding-bottom: 0.1rem;
+}
+
+.waitlist-management__event-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 20rem;
+  overflow: hidden;
+  color: #68766d;
+  font-size: 0.76rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.waitlist-management__event-meta svg {
+  flex: 0 0 auto;
+  color: var(--waitlist-green);
+}
+
+.waitlist-management__error {
+  margin: 0 0 1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid #f3c7c3;
+  border-radius: 0.65rem;
+  background: #fff5f4;
+  color: #a52c21;
+  font-size: 0.84rem;
+}
+
+.waitlist-management__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1.15rem;
+}
+
+.waitlist-management__stat {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 5.2rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--waitlist-line);
+  border-radius: 0.9rem;
+  background: #fff;
+}
+
+.waitlist-management__stat-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 2.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: 0.75rem;
+  background: #eaf5ee;
+  color: var(--waitlist-green);
+}
+
+.waitlist-management__stat-icon.is-waiting {
+  background: #eef3ff;
+  color: #4567bd;
+}
+
+.waitlist-management__stat-icon.is-offered {
+  background: #fff3dc;
+  color: #a86700;
+}
+
+.waitlist-management__stat div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.waitlist-management__stat strong {
+  color: #1c2b22;
+  font-size: 1.45rem;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.waitlist-management__stat div span {
+  color: var(--waitlist-muted);
+  font-size: 0.76rem;
+}
+
+.waitlist-management__queue {
+  overflow: hidden;
+  border: 1px solid var(--waitlist-line);
+  border-radius: 0.95rem;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(20, 45, 31, 0.035);
+}
+
+.waitlist-management__queue-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem 1.2rem;
+  border-bottom: 1px solid #edf0ed;
+}
+
+.waitlist-management__queue-heading h2 {
+  margin: 0;
+  color: #1a2a20;
+  font-size: 1rem;
+  letter-spacing: -0.015em;
+}
+
+.waitlist-management__queue-heading p {
+  margin: 0.3rem 0 0;
+  color: var(--waitlist-muted);
+  font-size: 0.78rem;
+}
+
+.waitlist-management__count {
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  background: #f1f6f2;
+  color: #3c634c;
+  font-size: 0.73rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.waitlist-management__filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1.2rem;
+  border-bottom: 1px solid #edf0ed;
+}
+
+.waitlist-management__search {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: min(100%, 22rem);
+  min-height: 2.35rem;
+  padding: 0 0.7rem;
+  border: 1px solid #e0e6e1;
+  border-radius: 0.55rem;
+  color: #8a968e;
+}
+
+.waitlist-management__search:focus-within {
+  border-color: #7fb296;
+  box-shadow: 0 0 0 3px rgba(23, 107, 72, 0.09);
+}
+
+.waitlist-management__search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--waitlist-ink);
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+.waitlist-management__search input::placeholder {
+  color: #9aa49d;
+}
+
+.waitlist-management__filter-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border-radius: 0.65rem;
+  background: #f3f5f3;
+}
+
+.waitlist-management__filter-tabs button {
+  min-height: 2rem;
+  padding: 0.35rem 0.65rem;
+  border: 0;
+  border-radius: 0.48rem;
+  background: transparent;
+  color: #69766d;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.waitlist-management__filter-tabs button.is-active {
+  background: #fff;
+  color: var(--waitlist-green-dark);
+  box-shadow: 0 1px 3px rgba(20, 45, 31, 0.12);
+}
+
+.waitlist-management__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 13rem;
+  padding: 1.5rem;
+  color: var(--waitlist-muted);
+  text-align: center;
+}
+
+.waitlist-management__empty strong {
+  color: #34463a;
+  font-size: 0.9rem;
+}
+
+.waitlist-management__empty > span:last-child {
+  font-size: 0.78rem;
+}
+
+.waitlist-management__empty-icon {
+  width: 3rem;
+  height: 3rem;
+  display: grid;
+  place-items: center;
+  margin-bottom: 0.25rem;
+  border-radius: 1rem;
+  background: #eff6f1;
+  color: var(--waitlist-green);
+}
+
+.waitlist-management__empty-compact {
+  min-height: 8rem;
+}
+
+.waitlist-management__table-wrap {
+  overflow-x: auto;
+}
+
+.waitlist-management table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.waitlist-management th,
+.waitlist-management td {
+  padding: 0.85rem 1.2rem;
+  border-bottom: 1px solid #edf0ed;
+  vertical-align: middle;
+}
+
+.waitlist-management tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.waitlist-management tbody tr:hover {
+  background: #fbfcfb;
+}
+
+.waitlist-management th {
+  background: #fafbfa;
+  color: #758078;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.waitlist-management td {
+  color: #546159;
+  font-size: 0.78rem;
+}
+
+.waitlist-management__position {
+  display: inline-grid;
+  min-width: 2.2rem;
+  height: 2.2rem;
+  place-items: center;
+  border-radius: 0.65rem;
+  background: #f2f6f3;
+  color: #356348;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.waitlist-management__member {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 13rem;
+}
+
+.waitlist-management__avatar {
+  width: 2.2rem;
+  height: 2.2rem;
+  flex: 0 0 2.2rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #eaf3ed;
+  color: #2e6948;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.waitlist-management__member > span:last-child {
+  display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+}
+
+.waitlist-management__member strong {
+  overflow: hidden;
+  color: #293a30;
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+}
+
+.waitlist-management__member small {
+  overflow: hidden;
+  color: #849087;
+  font-size: 0.7rem;
+  text-overflow: ellipsis;
+}
+
+.waitlist-management__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.33rem 0.55rem;
+  border-radius: 999px;
+  background: #edf4ff;
+  color: #4163a9;
+  font-size: 0.68rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.waitlist-management__status i {
+  width: 0.38rem;
+  height: 0.38rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.waitlist-management__status--offered {
+  background: #fff3dc;
+  color: #986000;
+}
+
+.waitlist-management__expiry {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #986000;
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+
+.waitlist-management__not-applicable {
+  color: #9aa39d;
+  font-size: 0.73rem;
+}
+
+@media (max-width: 900px) {
+  .waitlist-management__toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .waitlist-management__select {
+    flex-basis: auto;
+  }
+
+  .waitlist-management__event-meta {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .waitlist-management__header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .waitlist-management__refresh {
+    align-self: flex-start;
+  }
+
+  .waitlist-management__stats {
+    grid-template-columns: 1fr;
+    gap: 0.55rem;
+  }
+
+  .waitlist-management__stat {
+    min-height: 4.5rem;
+  }
+
+  .waitlist-management__queue-heading,
+  .waitlist-management__filters {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .waitlist-management__filters {
+    padding: 0.8rem;
+  }
+
+  .waitlist-management__search {
+    width: 100%;
+  }
+
+  .waitlist-management__filter-tabs {
+    align-self: flex-start;
+    max-width: 100%;
+  }
+
+  .waitlist-management__queue-heading {
+    padding: 0.95rem;
+  }
+
+  .waitlist-management th,
+  .waitlist-management td {
+    padding: 0.75rem 0.85rem;
+  }
+}

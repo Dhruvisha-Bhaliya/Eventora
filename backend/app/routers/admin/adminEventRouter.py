@@ -23,6 +23,7 @@ from app.models.event_images import EventImage
 from app.models.event_food_menu import EventFoodMenu
 from app.models.event_speaker import EventSpeaker
 from app.models.speaker import Speaker
+from app.models.notifications import Notification
 
 from app.schemas.admin.admin_event import (
     EventCreate,
@@ -206,6 +207,16 @@ async def create_event(
 
         db.add(event)
         db.flush()
+
+        db.add(
+            Notification(
+                user_id=current_user.user_id,
+                event_id=event.event_id,
+                title="Event created successfully",
+                message=f"{event.title} has been added to your events.",
+                notification_type="EVENT_CREATED",
+            )
+        )
 
         if image_url:
             event_image_record = EventImage(

@@ -1,96 +1,218 @@
-import React from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard,
-  Layers,
   Calendar,
+  ChevronDown,
+  ClipboardCheck,
   Clock,
-  SlidersHorizontal,
+  Layers,
+  LayoutDashboard,
+  ListOrdered,
+  LogOut,
+  Megaphone,
   Mic,
+  SlidersHorizontal,
   Users,
   UserCircle,
-  LogOut
 } from 'lucide-react';
 
 import '../../styles/admin/adminDashboard.css';
 
+const eventSetupItems = [
+  { name: 'Categories', path: '/admin/categories', icon: Layers },
+  { name: 'Event Sessions', path: '/admin/event-sessions', icon: Clock },
+  {
+    name: 'Custom Fields',
+    path: '/admin/event-custom-fields',
+    icon: SlidersHorizontal,
+  },
+  { name: 'Event Speakers', path: '/admin/event-speakers', icon: Mic },
+];
 
-const Sidebar = () => {
+const attendeeItems = [
+  { name: 'Participants', path: '/admin/participants', icon: Users },
+  { name: 'Attendance', path: '/admin/attendance', icon: ClipboardCheck },
+  { name: 'Waitlist', path: '/admin/waitlist', icon: ListOrdered },
+];
 
+const isPathInGroup = (pathname, items) =>
+  items.some(
+    (item) => pathname === item.path || pathname.startsWith(`${item.path}/`)
+  );
+
+const SidebarGroup = ({
+  label,
+  items,
+  isOpen,
+  onToggle,
+  onNavigate,
+  pathname,
+}) => (
+  <div className={`sidebar-group${isOpen ? ' is-open' : ''}`}>
+    <button
+      type="button"
+      className="sidebar-group-toggle"
+      aria-expanded={isOpen}
+      onClick={onToggle}
+    >
+      <span>{label}</span>
+      <ChevronDown size={15} className="sidebar-group-chevron" />
+    </button>
+    {isOpen && (
+      <div className="sidebar-group-items">
+        {items.map((item) => {
+          const Icon = item.icon;
+          return (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              className={({ isActive }) =>
+                `sidebar-nav-item sidebar-sub-item ${
+                  isActive || pathname.startsWith(`${item.path}/`)
+                    ? 'active'
+                    : ''
+                }`
+              }
+              onClick={onNavigate}
+            >
+              <Icon size={17} />
+              <span>{item.name}</span>
+            </NavLink>
+          );
+        })}
+      </div>
+    )}
+  </div>
+);
+
+const Sidebar = ({ isOpen = false, onClose = () => {} }) => {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [groupOverrides, setGroupOverrides] = useState({});
+  const openGroups = {
+    setup:
+      groupOverrides.setup ?? isPathInGroup(pathname, eventSetupItems),
+    attendees:
+      groupOverrides.attendees ?? isPathInGroup(pathname, attendeeItems),
+  };
 
-  const navItems = [
-    { name: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
-    { name: 'Categories', path: '/admin/categories', icon: Layers },
-    { name: 'Manage Events', path: '/admin/events', icon: Calendar },
-    { name: 'Event Sessions', path: '/admin/event-sessions', icon: Clock },
-    { name: 'Event Custom Field', path: '/admin/event-custom-fields', icon: SlidersHorizontal },
-    { name: 'Event Speakers', path: '/admin/event-speakers', icon: Mic },
-
-    { name: 'Participants', path: '/admin/participants', icon: Users },
-    // { name: 'Attendance', path: '/admin/attendance', icon: CheckSquare },
-    // { name: 'Notifications', path: '/admin/notifications', icon: Bell },
-    // { name: 'Reports', path: '/admin/reports', icon: BarChart3 },
-    { name: 'Profile', path: '/admin/profile', icon: UserCircle },
-
-  ];
+  const toggleGroup = (group) => {
+    setGroupOverrides((current) => ({
+      ...current,
+      [group]: !openGroups[group],
+    }));
+  };
 
   const handleLogout = () => {
-
-    // Remove login data
     localStorage.removeItem('access_token');
     localStorage.removeItem('user');
-
     sessionStorage.removeItem('access_token');
     sessionStorage.removeItem('user');
-
-    // Go to login page
+    window.dispatchEvent(new Event('authChange'));
+    onClose();
     navigate('/login');
   };
 
   return (
-    <aside className="admin-sidebar">
-
-      <div>
-
+    <>
+      {isOpen && (
+        <button
+          type="button"
+          className="sidebar-backdrop"
+          aria-label="Close organizer navigation"
+          onClick={onClose}
+        />
+      )}
+      <aside className={`admin-sidebar${isOpen ? ' is-mobile-open' : ''}`}>
+      <div className="sidebar-main">
         <div className="sidebar-logo">
           <div className="logo-icon">🌱</div>
           <h1 className="logo-text">Eventora</h1>
+          <span className="sidebar-console-label">STUDIO</span>
         </div>
 
-        <nav className="sidebar-nav">
+        <nav className="sidebar-nav" aria-label="Organizer navigation">
+          <span className="sidebar-nav-caption">WORKSPACE</span>
+          <NavLink
+            to="/admin/dashboard"
+            className={({ isActive }) =>
+              `sidebar-nav-item ${isActive ? 'active' : ''}`
+            }
+            onClick={onClose}
+          >
+            <LayoutDashboard size={18} />
+            <span>Dashboard</span>
+          </NavLink>
+          <NavLink
+            to="/admin/events"
+            className={({ isActive }) =>
+              `sidebar-nav-item ${isActive ? 'active' : ''}`
+            }
+            onClick={onClose}
+          >
+            <Calendar size={18} />
+            <span>Manage Events</span>
+          </NavLink>
+          <NavLink
+            to="/admin/announcements"
+            className={({ isActive }) =>
+              `sidebar-nav-item sidebar-pulse-link ${
+                isActive ? 'active' : ''
+              }`
+            }
+            onClick={onClose}
+          >
+            <Megaphone size={18} />
+            <span>Event Pulse</span>
+            <span className="sidebar-pulse-indicator" />
+          </NavLink>
 
-          {navItems.map((item) => {
-            const Icon = item.icon;
-
-            return (
-              <NavLink
-                key={item.name}
-                to={item.path}
-                className={({ isActive }) =>
-                  `sidebar-nav-item ${isActive ? 'active' : ''}`
-                }
-              >
-                <Icon size={18} />
-                <span>{item.name}</span>
-              </NavLink>
-            );
-          })}
-
+          <span className="sidebar-nav-caption sidebar-tools-caption">
+            EVENT TOOLS
+          </span>
+          <SidebarGroup
+            label="Event setup"
+            items={eventSetupItems}
+            isOpen={openGroups.setup}
+            onToggle={() => toggleGroup('setup')}
+            onNavigate={onClose}
+            pathname={pathname}
+          />
+          <SidebarGroup
+            label="Attendee operations"
+            items={attendeeItems}
+            isOpen={openGroups.attendees}
+            onToggle={() => toggleGroup('attendees')}
+            onNavigate={onClose}
+            pathname={pathname}
+          />
         </nav>
-
       </div>
 
-      <button
-        type="button"
-        className="sidebar-logout-btn"
-        onClick={handleLogout}
-      >
-        <LogOut size={18} />
-        <span>Logout</span>
-      </button>
-
-    </aside>
+      <div className="sidebar-footer">
+        <NavLink
+          to="/admin/profile"
+          className={({ isActive }) =>
+            `sidebar-nav-item sidebar-profile-link ${
+              isActive ? 'active' : ''
+            }`
+          }
+          onClick={onClose}
+        >
+          <UserCircle size={18} />
+          <span>Profile</span>
+        </NavLink>
+        <button
+          type="button"
+          className="sidebar-logout-btn"
+          onClick={handleLogout}
+        >
+          <LogOut size={18} />
+          <span>Logout</span>
+        </button>
+      </div>
+      </aside>
+    </>
   );
 };
 

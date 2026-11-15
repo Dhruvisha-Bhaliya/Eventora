@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
-import { Search, Bell, ChevronDown } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Search, ChevronDown, Menu } from 'lucide-react';
 import { getCurrentUser } from '../../services/api';
+import NotificationCenter from '../NotificationCenter';
 import '../../styles/admin/adminDashboard.css';
 
-const Header = () => {
+const Header = ({ onMenuClick }) => {
 
   const [user, setUser] = useState({
     fullName: '',
@@ -36,6 +37,14 @@ const Header = () => {
 
   return (
     <header className="admin-header">
+      <button
+        type="button"
+        className="admin-mobile-menu"
+        aria-label="Open organizer navigation"
+        onClick={onMenuClick}
+      >
+        <Menu size={20} />
+      </button>
 
       {/* Search */}
       <div className="header-search">
@@ -56,11 +65,7 @@ const Header = () => {
 
       <div className="header-right">
 
-        {/* Notification */}
-        <button className="header-notify-btn">
-          <Bell size={20} />
-          <span className="header-notify-badge"></span>
-        </button>
+        <NotificationCenter role="organizer" />
 
 
         {/* Logged-in Organizer */}

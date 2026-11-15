@@ -1,4 +1,3 @@
-import React from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import '../../styles/user/MainLayout.css';
@@ -100,10 +99,11 @@ const EventCard = ({
 
          <button
           type="button"
-          className="register-event-btn"
+          className={`register-event-btn${isRegistered ? ' is-registered' : ''}`}
+          disabled={isRegistered}
           onClick={handleRegister}
         >
-          {isRegistered ? 'Already Registered' : 'Register Now'}
+          {isRegistered ? '✓ Registered' : 'Register Now'}
         </button>
 
       </div>

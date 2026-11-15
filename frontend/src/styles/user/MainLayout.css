@@ -1442,7 +1442,7 @@ button {
 .register-event-btn:disabled {
   position: relative;
 
-  background: var(--orange);
+  background: #059669;
 
   color: #ffffff;
 
@@ -1454,7 +1454,7 @@ button {
 }
 
 .register-event-btn:disabled:hover {
-  background: var(--orange);
+  background: #059669;
 
   transform: none;
 

@@ -1,4 +1,3 @@
-import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import HomePage from './pages/user/HomePage';
 import LoginPage from './pages/auth/LoginPage';
@@ -21,7 +20,7 @@ import ManageCategories from './pages/admin/ManageCategories';
 import Contact from './pages/user/Contact';
 import EventSessions from './pages/admin/EventSessions/EventSessions';
 import EventCustomFields from './pages/admin/EventCustomFields';
-import AttendanceScanner from './pages/admin/AttendanceScanner';
+import AttendeeAttendanceScanner from './pages/user/AttendeeAttendanceScanner';
 import SpeakerManagement from './pages/admin/ManageSpeaker';
 import PaymentCheckout from './pages/user/PaymentCheckout';
 import MyRegistration from './pages/user/MyRegistration';
@@ -34,6 +33,8 @@ import CookiePolicy from './pages/user/CookiePolicy';
 import About from './pages/user/About';
 import Favourite from './pages/user/Favourite';
 import CreateEvent from './pages/admin/CreateEvent';
+import WaitlistManagement from './pages/admin/WaitlistManagement';
+import EventAnnouncements from './pages/admin/EventAnnouncements';
 
 function App() {
   return (
@@ -60,6 +61,10 @@ function App() {
       <Route
         path="/my-registration"
         element={<MyRegistration />}
+      />
+      <Route
+        path="/my-registration/attendance/scanner"
+        element={<AttendeeAttendanceScanner />}
       />
 
       <Route path="/payment" element={<PaymentCheckout />} />
@@ -91,6 +96,8 @@ function App() {
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="events" element={<ManageEvents />} />
         <Route path="participants" element={<Participants/>}/>
+        <Route path="waitlist" element={<WaitlistManagement />} />
+        <Route path="announcements" element={<EventAnnouncements />} />
         <Route path="attendance" element={<Attendance />} />
         <Route path="notifications" element={<Notifications />} />
         <Route path="reports" element={<Reports />} />
@@ -112,12 +119,6 @@ function App() {
           element={<EventCustomFields />}
         />
       </Route>
-      <Route
-        path="/admin/attendance/scanner"
-        element={<AttendanceScanner />}
-      />
-      
-
     </Routes>
   );
 }

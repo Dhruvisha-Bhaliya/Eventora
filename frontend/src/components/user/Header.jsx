@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import '../../styles/user/MainLayout.css';
 import Toast from './Toast';
+import NotificationCenter from '../NotificationCenter';
 
 const Header = () => {
   const location = useLocation();
@@ -125,6 +126,8 @@ const Header = () => {
                 </>
             ) : (
                 /* Profile */
+                <>
+                <NotificationCenter role="attendee" enabled={Boolean(isLoggedIn)} />
                 <div className="profile-container">
 
                 <button
@@ -172,6 +175,7 @@ const Header = () => {
                 )}
 
                 </div>
+                </>
             )}
 
             </div>

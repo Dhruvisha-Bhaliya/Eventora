@@ -199,6 +199,8 @@ const PaymentCheckout = () => {
 
   const totalAmount = registration?.total_amount ?? 699.0;
   const currency = registration?.currency || "INR";
+  const selectedSessions = registration?.sessions?.sessions || [];
+  const eventBaseAmount = registration?.sessions?.base_event_amount;
 
   return (
     <MainLayout>
@@ -228,13 +230,30 @@ const PaymentCheckout = () => {
                 </div>
 
                 <div className="ev-price-breakdown">
-                  <div className="ev-price-row">
-                    <span>General Admission × 1</span>
-                    <span>{formatMoney(totalAmount, currency)}</span>
-                  </div>
+                  {eventBaseAmount !== undefined ? (
+                    <>
+                      {Number(eventBaseAmount) > 0 && (
+                        <div className="ev-price-row">
+                          <span>Event admission</span>
+                          <span>{formatMoney(eventBaseAmount, currency)}</span>
+                        </div>
+                      )}
+                      {selectedSessions.map((session) => (
+                        <div className="ev-price-row" key={session.session_id}>
+                          <span>{session.session_name}</span>
+                          <span>{formatMoney(session.price, currency)}</span>
+                        </div>
+                      ))}
+                    </>
+                  ) : (
+                    <div className="ev-price-row">
+                      <span>General Admission × 1</span>
+                      <span>{formatMoney(totalAmount, currency)}</span>
+                    </div>
+                  )}
                   <div className="ev-price-row">
                     <span>Platform Fee</span>
-                    <span>₹0.00</span>
+                    <span>{formatMoney(0, currency)}</span>
                   </div>
                   <div className="ev-price-row ev-total-row">
                     <span>Total Amount</span>
@@ -448,7 +467,7 @@ const PaymentCheckout = () => {
                 <button className="ev-secondary-btn" onClick={() => setShowTicketModal(true)}>
                   <Eye size={16} /> Show Full Ticket
                 </button>
-                <button className="ev-primary-btn" onClick={() => navigate("/my-registrations")}>
+                <button className="ev-primary-btn" onClick={() => navigate("/my-registration")}>
                   View My Registrations
                 </button>
               </div>

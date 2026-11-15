@@ -1,144 +1,135 @@
 .attendance-scanner-page {
   min-height: 100vh;
-  padding: 28px;
-  background: #f8fafc;
+  padding: 22px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(99, 102, 241, 0.11), transparent 48%),
+    #f5f6fb;
 }
 
-/* =========================
-   HEADER
-========================= */
-
-.attendance-scanner-header {
-  max-width: 1100px;
-  margin: 0 auto 28px;
-}
-
-.attendance-back-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-
-  border: none;
-  background: transparent;
-
-  color: #475569;
-  font-size: 14px;
-  font-weight: 600;
-
-  cursor: pointer;
-
-  padding: 8px 0;
-  margin-bottom: 20px;
-}
-
-.attendance-back-btn:hover {
-  color: #1e293b;
-}
-
-.attendance-header-title {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.attendance-header-icon {
-  width: 58px;
-  height: 58px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  background: #111827;
-  color: white;
-
-  border-radius: 14px;
-}
-
-.attendance-header-title h1 {
-  margin: 0;
-
-  font-size: 28px;
-  font-weight: 700;
-
-  color: #111827;
-}
-
-.attendance-header-title p {
-  margin: 5px 0 0;
-
-  color: #64748b;
-  font-size: 14px;
-}
-
-/* =========================
-   CONTENT
-========================= */
-
-.attendance-scanner-content {
-  max-width: 1100px;
+.phone-scanner-header,
+.phone-scanner-content {
+  width: min(680px, 100%);
   margin: 0 auto;
 }
 
-/* =========================
-   SCANNER CARD
-========================= */
-
-.scanner-card {
-  background: white;
-
-  border: 1px solid #e2e8f0;
-  border-radius: 18px;
-
-  padding: 28px;
-
-  box-shadow: 0 8px 25px rgba(15, 23, 42, 0.06);
+.phone-scanner-header {
+  margin-bottom: 16px;
 }
 
-.scanner-card-header {
+.scanner-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 35px;
+  margin-bottom: 14px;
+  padding: 0 8px 0 0;
+  border: 0;
+  background: transparent;
+  color: #626b7e;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.scanner-back-button:hover {
+  color: #3730a3;
+}
+
+.phone-scanner-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.phone-scanner-title-icon {
+  display: grid;
+  width: 47px;
+  height: 47px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 14px;
+  background: #17172a;
+  color: #fff;
+}
+
+.phone-scanner-title > div:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+}
+
+.phone-scanner-title > div:nth-child(2) > span {
+  color: #6366f1;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.phone-scanner-title h1 {
+  overflow: hidden;
+  margin: 3px 0 0;
+  color: #171827;
+  font-size: clamp(18px, 4vw, 23px);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scanner-status-dot {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 auto;
+  background: #c4c8d2;
+}
+
+.scanner-status-dot.is-ready {
+  background: #10b981;
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.13);
+  animation: scanner-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes scanner-pulse {
+  50% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0.04); }
+}
+
+.phone-scanner-card {
+  padding: 21px;
+  border: 1px solid #e8eaf1;
+  border-radius: 19px;
+  background: #fff;
+  box-shadow: 0 13px 35px rgba(20, 24, 50, 0.06);
+}
+
+.phone-scanner-card-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-
-  margin-bottom: 24px;
-
-  color: #334155;
+  gap: 12px;
+  margin-bottom: 15px;
+  color: #5c63a7;
 }
 
-.scanner-card-header h2 {
+.phone-scanner-card-heading h2 {
   margin: 0;
-
-  font-size: 21px;
-  color: #111827;
+  color: #1d2030;
+  font-size: 15px;
+  font-weight: 750;
 }
 
-.scanner-card-header p {
-  margin: 6px 0 0;
-
-  font-size: 14px;
-  color: #64748b;
+.phone-scanner-card-heading p {
+  margin: 5px 0 0;
+  color: #858c9d;
+  font-size: 11px;
 }
 
-/* =========================
-   QR SCANNER
-========================= */
-
-.scanner-wrapper {
+.phone-camera-frame {
   position: relative;
-
-  max-width: 520px;
-  margin: 0 auto;
-
-  min-height: 400px;
-
-  display: flex;
-  justify-content: center;
-  align-items: center;
-
-  background: #020617;
-
-  border-radius: 16px;
+  display: grid;
+  min-height: 330px;
   overflow: hidden;
+  place-items: center;
+  border-radius: 16px;
+  background: #10111a;
 }
 
 .attendance-qr-reader {
@@ -146,366 +137,164 @@
 }
 
 .attendance-qr-reader video {
+  display: block;
   width: 100% !important;
-  height: auto !important;
-  border-radius: 12px;
+  max-height: min(64vh, 590px);
+  object-fit: cover;
 }
 
-.attendance-qr-reader__scan_region {
-  border-radius: 16px;
+#attendee-checkin-qr-reader__scan_region {
+  min-height: 300px;
 }
 
-/* Remove default library text/buttons styling */
-
-.attendance-qr-reader button {
-  cursor: pointer;
+#attendee-checkin-qr-reader__dashboard_section_csr,
+#attendee-checkin-qr-reader__header_message {
+  display: none !important;
 }
 
-/* =========================
-   LOADING
-========================= */
-
-.scanner-loading {
+.phone-camera-placeholder {
   position: absolute;
-
   inset: 0;
-
   display: flex;
   flex-direction: column;
-
   align-items: center;
   justify-content: center;
-
-  color: white;
-
-  background: #020617;
+  gap: 11px;
+  padding: 25px;
+  background: #10111a;
+  color: #d7d9e3;
+  font-size: 12px;
+  text-align: center;
 }
 
-.scanner-loading p {
-  margin-top: 12px;
+.phone-camera-placeholder svg {
+  color: #9698b8;
+}
 
+.phone-camera-placeholder.is-checked-in {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.phone-camera-placeholder.is-checked-in svg {
+  color: #059669;
+}
+
+.phone-camera-placeholder.is-checked-in strong {
   font-size: 15px;
 }
 
-.scanner-loading-icon {
-  animation: scanner-spin 1.2s linear infinite;
-}
-
-@keyframes scanner-spin {
-  from {
-    transform: rotate(0deg);
-  }
-
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* =========================
-   INSTRUCTIONS
-========================= */
-
-.scanner-instructions {
-  display: grid;
-
-  grid-template-columns: repeat(3, 1fr);
-
-  gap: 14px;
-
-  margin-top: 24px;
-}
-
-.instruction-item {
+.phone-scan-message {
   display: flex;
-  align-items: center;
-
+  align-items: flex-start;
   gap: 10px;
-
-  padding: 14px;
-
-  background: #f8fafc;
-
-  border: 1px solid #e2e8f0;
-
-  border-radius: 10px;
-}
-
-.instruction-item span {
-  width: 28px;
-  height: 28px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  flex-shrink: 0;
-
-  background: #111827;
-  color: white;
-
-  border-radius: 50%;
-
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.instruction-item p {
-  margin: 0;
-
-  color: #475569;
-
-  font-size: 13px;
-}
-
-/* =========================
-   SUCCESS
-========================= */
-
-.attendance-success {
-  max-width: 600px;
-
-  margin: 28px auto 0;
-
-  text-align: center;
-
-  padding: 28px;
-
-  border: 1px solid #bbf7d0;
-
-  background: #f0fdf4;
-
-  border-radius: 16px;
-}
-
-.success-icon {
-  color: #16a34a;
-}
-
-.attendance-success h2 {
-  margin: 12px 0 6px;
-
-  color: #166534;
-
-  font-size: 22px;
-}
-
-.attendance-success > p {
-  margin: 0 0 20px;
-
-  color: #15803d;
-
-  font-size: 14px;
-}
-
-/* =========================
-   RESULT
-========================= */
-
-.attendance-result {
-  background: white;
-
-  border: 1px solid #dcfce7;
-
+  margin-top: 13px;
+  padding: 12px;
+  border: 1px solid;
   border-radius: 12px;
-
-  padding: 8px 16px;
-
-  text-align: left;
+  font-size: 12px;
+  line-height: 1.45;
 }
 
-.result-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-
-  padding: 12px 0;
-
-  border-bottom: 1px solid #f1f5f9;
+.phone-scan-message svg {
+  flex: 0 0 auto;
 }
 
-.result-row:last-child {
-  border-bottom: none;
+.phone-scan-message.is-success {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
 }
 
-.result-row span {
-  color: #64748b;
-
-  font-size: 13px;
+.phone-scan-message.is-success strong {
+  font-weight: 800;
 }
 
-.result-row strong {
-  color: #1e293b;
-
-  font-size: 13px;
+.phone-scan-message.is-success small {
+  display: block;
+  margin-top: 3px;
+  color: #15936e;
+  font-size: 10px;
 }
 
-.status-success {
-  color: #16a34a !important;
-}
-
-/* =========================
-   ERROR
-========================= */
-
-.attendance-error {
-  max-width: 600px;
-
-  margin: 28px auto 0;
-
-  text-align: center;
-
-  padding: 28px;
-
-  border: 1px solid #fecaca;
-
-  background: #fef2f2;
-
-  border-radius: 16px;
-}
-
-.error-icon {
-  color: #dc2626;
-}
-
-.attendance-error h2 {
-  margin: 12px 0 6px;
-
-  color: #991b1b;
-
-  font-size: 22px;
-}
-
-.attendance-error p {
-  margin: 0 0 20px;
-
+.phone-scan-message.is-error {
+  border-color: #fecaca;
+  background: #fff1f2;
   color: #b91c1c;
-
-  font-size: 14px;
 }
 
-/* =========================
-   BUTTON
-========================= */
-
-.scan-again-btn {
-  display: inline-flex;
-
-  align-items: center;
-  justify-content: center;
-
-  gap: 8px;
-
-  margin-top: 20px;
-
-  padding: 12px 20px;
-
-  border: none;
-
-  border-radius: 9px;
-
-  background: #111827;
-
-  color: white;
-
-  font-size: 14px;
-
-  font-weight: 600;
-
-  cursor: pointer;
-
-  transition: 0.2s;
+.detected-qr-type {
+  font-weight: 800;
 }
 
-.scan-again-btn:hover {
-  background: #1f2937;
-}
-
-/* =========================
-   INFO CARD
-========================= */
-
-.scanner-info-card {
+.phone-scanner-hint {
   display: flex;
-
-  gap: 16px;
-
-  margin-top: 20px;
-
-  padding: 20px;
-
-  background: white;
-
-  border: 1px solid #e2e8f0;
-
-  border-radius: 14px;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 13px;
+  color: #737b8d;
+  font-size: 10px;
+  line-height: 1.55;
 }
 
-.info-icon {
-  width: 44px;
-  height: 44px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  flex-shrink: 0;
-
-  background: #f1f5f9;
-
-  color: #334155;
-
-  border-radius: 10px;
+.phone-scanner-hint strong {
+  color: #44495b;
 }
 
-.scanner-info-card h3 {
-  margin: 0 0 7px;
-
-  color: #1e293b;
-
-  font-size: 16px;
+.scanner-hint-mark {
+  color: #6563d8;
 }
 
-.scanner-info-card p {
-  margin: 5px 0;
-
-  color: #64748b;
-
-  font-size: 13px;
-
-  line-height: 1.6;
+.phone-scanner-retry {
+  width: 100%;
+  min-height: 43px;
+  margin-top: 14px;
+  border: 0;
+  background: #4f46e5;
+  color: #fff;
+  font-size: 12px;
 }
 
-/* =========================
-   RESPONSIVE
-========================= */
+.phone-scanner-retry:hover:not(:disabled) {
+  background: #4338ca;
+}
 
-@media (max-width: 768px) {
+.phone-scanner-retry:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
 
+@media (max-width: 600px) {
   .attendance-scanner-page {
-    padding: 18px;
+    padding: 15px 12px max(22px, env(safe-area-inset-bottom));
   }
 
-  .attendance-header-title h1 {
-    font-size: 23px;
+  .phone-scanner-header {
+    margin-bottom: 13px;
   }
 
-  .scanner-card {
-    padding: 18px;
+  .phone-scanner-card {
+    padding: 14px;
+    border-radius: 16px;
   }
 
-  .scanner-instructions {
-    grid-template-columns: 1fr;
+  .phone-camera-frame {
+    min-height: 290px;
+    border-radius: 13px;
   }
 
-  .scanner-wrapper {
-    min-height: 320px;
+  .attendance-qr-reader video {
+    max-height: 65vh;
+  }
+}
+
+@media (max-width: 380px) {
+  .phone-camera-frame {
+    min-height: 260px;
   }
 
-  .result-row {
-    gap: 15px;
-  }
-
-  .result-row strong {
-    text-align: right;
+  .phone-scanner-card-heading p {
+    max-width: 240px;
+    line-height: 1.5;
   }
 }

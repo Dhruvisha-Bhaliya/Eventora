@@ -1,13 +1,16 @@
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
+import logging
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.database import get_db
 
 from app.models.events import Event
+from app.models.event_attendance_settings import EventAttendanceSettings
 from app.models.users import User
 from app.models.registrations import Registration
 from app.models.event_custom_fields import EventCustomField
@@ -21,7 +24,22 @@ from app.models.event_speaker import EventSpeaker
 from app.models.event_sessions import EventSession
 from app.models.refunds import Refund
 from app.models.payments import Payment
-import uuid
+from app.models.notifications import Notification
+from app.services.event_session_storage import (
+    delete_registration_sessions,
+    get_all_registration_sessions,
+    get_event_session_settings,
+    get_registration_sessions,
+    save_registration_sessions,
+)
+from app.services.payment_service import issue_ticket
+from app.services.waitlist_service import (
+    active_waitlist_offer_count,
+    expire_waitlist_offers,
+    get_active_waitlist_entry,
+    get_registration_count,
+    resequence_waitlist,
+)
 
 def generate_registration_number():
     return f"EVR-{uuid.uuid4().hex[:8].upper()}"
@@ -30,8 +48,31 @@ router = APIRouter(
     prefix="/registrations",
     tags=["Event Registrations"]
 )
+logger = logging.getLogger(__name__)
 
 #------#
+
+def get_session_registration_counts(db: Session, event_id: int) -> dict[int, int]:
+    registrations = (
+        db.query(Registration.registration_id)
+        .filter(
+            Registration.event_id == event_id,
+            Registration.status.in_(["CONFIRMED", "PENDING_PAYMENT"]),
+        )
+        .all()
+    )
+    active_registration_ids = {
+        int(row[0]) for row in registrations
+    }
+    counts: dict[int, int] = {}
+    for registration_id, details in get_all_registration_sessions().items():
+        if int(registration_id) not in active_registration_ids:
+            continue
+        for item in details.get("sessions", []):
+            session_id = int(item["session_id"])
+            counts[session_id] = counts.get(session_id, 0) + 1
+    return counts
+
 
 @router.get("/form/{event_id}")
 def get_registration_form(
@@ -88,10 +129,28 @@ def get_registration_form(
     # 4. Get Event Capabilities
     # --------------------------------------------------------
 
-    capabilities = get_event_capabilities(
-        event.event_type
+    capabilities = dict(
+        get_event_capabilities(event.event_type)
     )
+    attendance_settings = (
+        db.query(EventAttendanceSettings)
+        .filter(
+            EventAttendanceSettings.event_id == event.event_id,
+            EventAttendanceSettings.enabled.is_(True),
+        )
+        .first()
+    )
+    if attendance_settings:
+        capabilities["attendance"] = True
+        capabilities["ticket"] = True
+        capabilities["qr"] = True
 
+    capacity_remaining = max(
+        0,
+        event.capacity
+        - get_registration_count(db, event_id)
+        - active_waitlist_offer_count(db, event_id),
+    )
 
     food_items = (
         db.query(EventFoodMenu)
@@ -166,8 +225,11 @@ def get_registration_form(
     )
 
     sessions = []
+    session_settings = get_event_session_settings(event_id)
+    session_registration_counts = get_session_registration_counts(db, event_id)
 
     for session in event_sessions:
+        settings = session_settings.get(str(session.session_id), {})
         session_speaker_rows = (
             db.query(SessionSpeaker, Speaker)
             .join(
@@ -208,6 +270,20 @@ def get_registration_form(
             "start_datetime": session.start_datetime,
             "end_datetime": session.end_datetime,
             "display_order": session.display_order,
+            "venue_name": settings.get("venue_name") or event.venue_name,
+            "price": settings.get("price", "0.00"),
+            "is_optional": settings.get("is_optional", False),
+            "registration_open": settings.get("registration_open", True),
+            "capacity": settings.get("capacity"),
+            "capacity_remaining": (
+                max(0, int(settings["capacity"]) - session_registration_counts.get(session.session_id, 0))
+                if settings.get("capacity") is not None
+                else None
+            ),
+            "duration_minutes": max(
+                0,
+                int((session.end_datetime - session.start_datetime).total_seconds() // 60),
+            ),
             "speakers": session_speakers,
         })
 
@@ -261,6 +337,9 @@ def get_registration_form(
 
             "capacity":
                 event.capacity,
+
+            "capacity_remaining":
+                capacity_remaining,
 
             "price":
                 str(event.price),
@@ -354,6 +433,7 @@ def get_my_registrations(
             "status": reg.status,
             "total_amount": str(reg.total_amount),
             "currency": getattr(event, "currency", getattr(reg, "currency", "INR")), # <-- Pull currency from event or registration
+            "sessions": get_registration_sessions(reg.registration_id),
         })
 
     return registrations_list
@@ -427,9 +507,9 @@ def get_all_participants(
     "/",
     status_code=status.HTTP_201_CREATED
 )
-def create_registration(
+async def create_registration(
     event_id: int,
-    field_values: dict[str, str] | None = None,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -454,6 +534,7 @@ def create_registration(
         .filter(
             Event.event_id == event_id
         )
+        .with_for_update()
         .first()
     )
 
@@ -473,6 +554,49 @@ def create_registration(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Registration is available only for published events"
+        )
+
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Registration details must be valid JSON.",
+        ) from None
+
+    if body is None:
+        body = {}
+    if not isinstance(body, dict):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Registration details must be a JSON object.",
+        )
+
+    if "field_values" in body or "session_ids" in body:
+        field_values = body.get("field_values", {})
+        requested_session_ids = body.get("session_ids", [])
+    else:
+        field_values = body
+        requested_session_ids = []
+
+    if not isinstance(field_values, dict):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Registration field values must be an object.",
+        )
+    if not isinstance(requested_session_ids, list) or any(
+        isinstance(session_id, bool) or not str(session_id).isdigit()
+        for session_id in requested_session_ids
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Selected event sessions are invalid.",
+        )
+    requested_session_ids = [int(session_id) for session_id in requested_session_ids]
+    if len(set(requested_session_ids)) != len(requested_session_ids):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A session cannot be selected more than once.",
         )
 
     # --------------------------------------------------------
@@ -528,6 +652,12 @@ def create_registration(
     # 6. Check Event Capacity
     # --------------------------------------------------------
 
+    expire_waitlist_offers(db, event_id)
+    waitlist_entry = get_active_waitlist_entry(
+        db,
+        event_id,
+        current_user.user_id,
+    )
     registered_count = (
         db.query(Registration)
         .filter(
@@ -542,7 +672,13 @@ def create_registration(
         .count()
     )
 
-    if registered_count >= event.capacity:
+    active_offers = active_waitlist_offer_count(db, event_id)
+    has_seat_offer = (
+        waitlist_entry is not None
+        and waitlist_entry.status == "PROMOTED"
+        and waitlist_entry.promoted_at is not None
+    )
+    if registered_count + active_offers >= event.capacity and not has_seat_offer:
 
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -616,21 +752,90 @@ def create_registration(
                 )
             )
 
-    # --------------------------------------------------------
-    # 10. Determine Registration Status
-    # --------------------------------------------------------
+    event_sessions = (
+        db.query(EventSession)
+        .filter(EventSession.session_event_id == event_id)
+        .order_by(EventSession.start_datetime, EventSession.display_order)
+        .all()
+    )
+    session_settings = get_event_session_settings(event_id)
+    known_sessions = {session.session_id: session for session in event_sessions}
+    if any(session_id not in known_sessions for session_id in requested_session_ids):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A selected session does not belong to this event.",
+        )
 
-    if event.is_paid:
+    active_session_counts = get_session_registration_counts(db, event_id)
+    selected_ids = set(requested_session_ids)
+    selection_detail = []
+    session_total = Decimal("0.00")
+    for session in event_sessions:
+        settings = session_settings.get(str(session.session_id), {})
+        is_optional = bool(settings.get("is_optional", False))
+        registration_open = settings.get("registration_open", True)
+        is_selected = session.session_id in selected_ids
 
-        registration_status = "PENDING_PAYMENT"
+        if not registration_open:
+            if is_selected:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Registration is closed for session '{session.session_name}'.",
+                )
+            continue
 
-        total_amount = event.price
+        if not is_optional:
+            is_selected = True
+        if not is_selected:
+            continue
 
-    else:
+        capacity = settings.get("capacity")
+        if capacity is not None and active_session_counts.get(session.session_id, 0) >= int(capacity):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Session '{session.session_name}' is full.",
+            )
 
-        registration_status = "CONFIRMED"
+        try:
+            price = Decimal(str(settings.get("price", "0.00")))
+        except (InvalidOperation, TypeError, ValueError):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Configured price for '{session.session_name}' is invalid.",
+            ) from None
+        if not price.is_finite() or price < 0 or price > Decimal("99999999.99") or price.as_tuple().exponent < -2:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Configured price for '{session.session_name}' is invalid.",
+            )
 
-        total_amount = Decimal("0.00")
+        session_total += price
+        selection_detail.append({
+            "session_id": session.session_id,
+            "session_name": session.session_name,
+            "description": session.description,
+            "start_datetime": session.start_datetime.isoformat(),
+            "end_datetime": session.end_datetime.isoformat(),
+            "venue_name": settings.get("venue_name") or event.venue_name,
+            "price": format(price.quantize(Decimal("0.01")), ".2f"),
+            "is_optional": is_optional,
+        })
+
+    base_amount = Decimal(str(event.price)) if event.is_paid else Decimal("0.00")
+    total_amount = base_amount + session_total
+    if total_amount > Decimal("99999999.99"):
+        raise HTTPException(status_code=400, detail="Registration total is too high.")
+    session_detail = {
+        "event_id": event_id,
+        "sessions": selection_detail,
+        "base_event_amount": format(base_amount, ".2f"),
+        "session_total": format(session_total, ".2f"),
+        "total_amount": format(total_amount, ".2f"),
+    }
+
+    registration_status = (
+        "PENDING_PAYMENT" if total_amount > Decimal("0.00") else "CONFIRMED"
+    )
 
     # --------------------------------------------------------
     # 11. Create Registration
@@ -647,6 +852,63 @@ def create_registration(
 
     # Generate / assign registration_id
     db.flush()
+    db.add(
+        Notification(
+            user_id=current_user.user_id,
+            event_id=event.event_id,
+            title=(
+                "Registration confirmed"
+                if registration.status == "CONFIRMED"
+                else "Complete your event registration"
+            ),
+            message=(
+                f"Your registration for {event.title} is confirmed."
+                if registration.status == "CONFIRMED"
+                else f"Your registration for {event.title} is waiting for payment."
+            ),
+            notification_type=(
+                "REGISTRATION_CONFIRMED"
+                if registration.status == "CONFIRMED"
+                else "REGISTRATION_PENDING_PAYMENT"
+            ),
+        )
+    )
+    db.add(
+        Notification(
+            user_id=event.organizer_id,
+            event_id=event.event_id,
+            title=(
+                "New attendee registration"
+                if registration.status == "CONFIRMED"
+                else "Registration awaiting payment"
+            ),
+            message=(
+                f"{current_user.full_name} registered for {event.title}."
+                if registration.status == "CONFIRMED"
+                else (
+                    f"{current_user.full_name} started registering for "
+                    f"{event.title} and is waiting for payment."
+                )
+            ),
+            notification_type="ORGANIZER_REGISTRATION",
+        )
+    )
+
+    if registration.status == "CONFIRMED":
+        attendance_enabled = (
+            db.query(EventAttendanceSettings)
+            .filter(
+                EventAttendanceSettings.event_id == event.event_id,
+                EventAttendanceSettings.enabled.is_(True),
+            )
+            .first()
+        )
+        if attendance_enabled:
+            issue_ticket(db, registration)
+
+    if has_seat_offer:
+        waitlist_entry.registration_id = registration.registration_id
+        resequence_waitlist(db, event_id)
 
     # --------------------------------------------------------
     # 12. Save Custom Field Values
@@ -682,19 +944,26 @@ def create_registration(
     # --------------------------------------------------------
 
     try:
-
+        save_registration_sessions(registration.registration_id, session_detail)
         db.commit()
 
         db.refresh(registration)
 
-    except Exception:
+    except (SQLAlchemyError, OSError, ValueError) as exc:
 
         db.rollback()
+        try:
+            delete_registration_sessions(registration.registration_id)
+        except (OSError, ValueError):
+            logger.exception(
+                "Could not remove session details for rolled-back registration %s.",
+                registration.registration_id,
+            )
 
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to create registration"
-        )
+        ) from exc
 
     # --------------------------------------------------------
     # 14. Response
@@ -721,7 +990,10 @@ def create_registration(
             registration.status,
 
         "total_amount":
-            str(registration.total_amount)
+            str(registration.total_amount),
+
+        "sessions":
+            session_detail
     }
 
 # ============================================================
@@ -766,7 +1038,36 @@ def get_my_registration(
         "participant_id": registration.participant_id,
         "status": registration.status,
         "total_amount": str(registration.total_amount),
+        "sessions": get_registration_sessions(registration.registration_id),
         "cancelled_at": registration.cancelled_at,
+    }
+
+
+@router.get("/{registration_id}/sessions")
+def get_my_registration_sessions(
+    registration_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if current_user.role != "ATTENDEE":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only attendees can view registration details.",
+        )
+
+    registration = (
+        db.query(Registration)
+        .filter(
+            Registration.registration_id == registration_id,
+            Registration.participant_id == current_user.user_id,
+        )
+        .first()
+    )
+    if not registration:
+        raise HTTPException(status_code=404, detail="Registration not found.")
+    return {
+        "registration_id": registration_id,
+        "sessions": get_registration_sessions(registration_id),
     }
 
 
@@ -833,4 +1134,3 @@ def get_event_food_menu(
             for food in food_items
         ]
     }
-

@@ -19,9 +19,13 @@ import {
   Phone,
   Users,
   Flag,
+  ScanLine,
+  Megaphone,
+  Sparkles,
 } from "lucide-react";
 
 import {
+  API_BASE_URL,
   getMyRegistrations,
   getMyRegistration,
   getEventRegistrationFields,
@@ -29,11 +33,11 @@ import {
   getPaymentStatus,
   getRegistrationTicket,
   getAuthToken,
+  getMyAttendanceEvents,
+  getEventAnnouncements,
 } from "../../services/api";
 
 import "../../styles/user/MyRegistrations.css";
-
-const API_BASE_URL = "http://localhost:8000";
 
 const resolveImage = (url) => {
   if (!url) return null;
@@ -63,6 +67,7 @@ const MyRegistration = () => {
   const navigate = useNavigate();
 
   const [registrations, setRegistrations] = useState([]);
+  const [attendanceEvents, setAttendanceEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -75,6 +80,9 @@ const MyRegistration = () => {
   const [profile, setProfile] = useState(null);
   const [payment, setPayment] = useState(null);
   const [ticketDetails, setTicketDetails] = useState(null);
+  const [eventAnnouncements, setEventAnnouncements] = useState([]);
+  const [announcementsLoading, setAnnouncementsLoading] = useState(false);
+  const [announcementsError, setAnnouncementsError] = useState("");
   const [detailsLoading, setDetailsLoading] = useState(false);
 
   // Ticket Modal state (for quick ticket view)
@@ -91,6 +99,11 @@ const MyRegistration = () => {
       setError("");
       const data = await getMyRegistrations();
       setRegistrations(Array.isArray(data) ? data : []);
+      try {
+        setAttendanceEvents(await getMyAttendanceEvents());
+      } catch (attendanceError) {
+        console.warn("Could not load attendee check-in status:", attendanceError);
+      }
     } catch (err) {
       console.error("Failed to load registrations:", err);
       setError(err.message || "Failed to load registrations.");
@@ -114,6 +127,17 @@ const MyRegistration = () => {
       hour: "2-digit",
       minute: "2-digit",
       hour12: true,
+    });
+  };
+
+  const formatCheckInTime = (value) => {
+    if (!value) return "";
+    return new Date(value).toLocaleString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
     });
   };
 
@@ -143,6 +167,13 @@ const MyRegistration = () => {
 
   const displayedRegistrations =
     activeTab === "upcoming" ? upcomingRegistrations : pastRegistrations;
+  const attendanceForRegistration = (registrationId) =>
+    attendanceEvents.find(
+      (item) => item.registration_id === registrationId
+    );
+  const selectedTicketAttendance = attendanceForRegistration(
+    selectedTicket?.registration_id
+  );
 
   // ---------------------------------------------------------
   // Handle View Details (Loads complete info)
@@ -152,12 +183,24 @@ const MyRegistration = () => {
       setDetailsLoading(true);
       setError("");
       setSelectedRegistration(registration);
+      setEventAnnouncements([]);
+      setAnnouncementsError("");
+      setAnnouncementsLoading(true);
 
       // 1. Registration specific details
       const registrationData = await getMyRegistration(registration.event_id);
 
       // 2. Complete event information (overview, sessions, speakers, food menu, etc.)
       const eventData = await getEventRegistrationFields(registration.event_id);
+      try {
+        const announcementData = await getEventAnnouncements(registration.event_id);
+        setEventAnnouncements(announcementData.announcements || []);
+      } catch (announcementError) {
+        console.warn("Could not load event announcements:", announcementError);
+        setAnnouncementsError("Event updates could not be loaded right now.");
+      } finally {
+        setAnnouncementsLoading(false);
+      }
 
       // 3. Logged-in attendee profile
       let profileData = null;
@@ -197,6 +240,7 @@ const MyRegistration = () => {
       console.error("Failed to load registration details:", err);
       setError(err.message || "Failed to load registration details.");
     } finally {
+      setAnnouncementsLoading(false);
       setDetailsLoading(false);
     }
   };
@@ -208,6 +252,9 @@ const MyRegistration = () => {
     setProfile(null);
     setPayment(null);
     setTicketDetails(null);
+    setEventAnnouncements([]);
+    setAnnouncementsError("");
+    setAnnouncementsLoading(false);
     setError("");
   };
 
@@ -449,6 +496,140 @@ const MyRegistration = () => {
                   </strong>
                 </div>
               </div>
+
+              {attendanceForRegistration(selectedRegistration.registration_id)
+                ?.attendance_enabled && (
+                <section className="registration-attendance-status">
+                  <div className="registration-attendance-icon">
+                    <CheckCircle2 size={20} />
+                  </div>
+                  <div className="registration-attendance-copy">
+                    <span>EVENT ENTRY CHECK-IN</span>
+                    <strong>
+                      {attendanceForRegistration(selectedRegistration.registration_id)
+                        ?.checked_in
+                        ? "Entry checked in"
+                        : attendanceForRegistration(
+                            selectedRegistration.registration_id
+                          )?.check_in_open
+                          ? "Entry check-in pending"
+                          : "Check-in closed"}
+                    </strong>
+                    <small>
+                      {attendanceForRegistration(selectedRegistration.registration_id)
+                        ?.checked_in
+                        ? `Recorded ${formatCheckInTime(
+                            attendanceForRegistration(
+                              selectedRegistration.registration_id
+                            )?.checked_in_at
+                          )}`
+                        : attendanceForRegistration(
+                            selectedRegistration.registration_id
+                          )?.check_in_open
+                          ? "At the venue, scan the displayed event QR or your Eventora ticket QR."
+                          : `Check-in closed at ${formatCheckInTime(
+                              attendanceForRegistration(
+                                selectedRegistration.registration_id
+                              )?.attendance_closes_at
+                            )}.`}
+                    </small>
+                  </div>
+                  {!attendanceForRegistration(selectedRegistration.registration_id)
+                    ?.checked_in && (
+                    <button
+                      type="button"
+                      className="registration-attendance-scan"
+                      disabled={
+                        !attendanceForRegistration(
+                          selectedRegistration.registration_id
+                        )?.check_in_open
+                      }
+                      onClick={() =>
+                        navigate(
+                          `/my-registration/attendance/scanner?event_id=${selectedRegistration.event_id}`
+                        )
+                      }
+                    >
+                      <ScanLine size={16} />
+                      {attendanceForRegistration(
+                        selectedRegistration.registration_id
+                      )?.check_in_open
+                        ? "Check in now"
+                        : "Check-in closed"}
+                    </button>
+                  )}
+                </section>
+              )}
+
+              {selectedRegistration.status === "CONFIRMED" && (
+                <section className="attendee-event-pulse">
+                  <div className="attendee-pulse-heading">
+                    <span className="attendee-pulse-icon">
+                      <Megaphone size={18} />
+                    </span>
+                    <div>
+                      <span className="attendee-pulse-kicker">
+                        DIRECT FROM YOUR ORGANIZER
+                      </span>
+                      <h2>Event Pulse</h2>
+                    </div>
+                    <span className="attendee-pulse-live">
+                      <Sparkles size={12} />
+                      LIVE UPDATES
+                    </span>
+                  </div>
+                  {announcementsLoading ? (
+                    <p className="attendee-pulse-empty">Checking for updates…</p>
+                  ) : announcementsError ? (
+                    <p className="attendee-pulse-empty">
+                      {announcementsError}
+                    </p>
+                  ) : eventAnnouncements.length === 0 ? (
+                    <p className="attendee-pulse-empty">
+                      No organizer updates yet. New event information will appear here.
+                    </p>
+                  ) : (
+                    <div className="attendee-pulse-list">
+                      {eventAnnouncements.map((announcement) => (
+                        <article
+                          className="attendee-pulse-item"
+                          key={announcement.announcement_id}
+                        >
+                          <span className="attendee-pulse-node" />
+                          <div>
+                            <time>
+                              {new Date(announcement.created_at).toLocaleString(
+                                "en-IN",
+                                {
+                                  day: "2-digit",
+                                  month: "short",
+                                  year: "numeric",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                }
+                              )}
+                            </time>
+                            <h3>{announcement.title}</h3>
+                            <p>{announcement.message}</p>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {(registrationDetails?.sessions?.sessions || selectedRegistration.sessions?.sessions)?.length > 0 && (
+                <section className="my-session-summary">
+                  <div>
+                    <span>SELECTED SESSIONS</span>
+                    <strong>
+                      {(registrationDetails?.sessions?.sessions || selectedRegistration.sessions.sessions)
+                        .map((session) => session.session_name).join(", ")}
+                    </strong>
+                  </div>
+                </section>
+              )}
 
               {/* TWO COLUMN DETAILS LAYOUT */}
               <div className="registration-details-columns">
@@ -901,6 +1082,19 @@ const MyRegistration = () => {
                             </strong>
                           </div>
                         </div>
+                        {registration.sessions?.sessions?.length > 0 && (
+                          <div className="my-registration-session-line">
+                            <span>Selected sessions</span>
+                            <strong>
+                              {registration.sessions.sessions.map((session) => session.session_name).join(", ")}
+                            </strong>
+                            <small>
+                              {registration.sessions.sessions.map((session) => (
+                                `${session.session_name} (${formatMoney(session.price, registration.currency || "INR")})`
+                              )).join(" · ")}
+                            </small>
+                          </div>
+                        )}
                       </div>
 
                       {/* ACTIONS */}
@@ -934,6 +1128,34 @@ const MyRegistration = () => {
                             <Ticket size={16} /> View Ticket Pass
                           </button>
                         )}
+                        {isConfirmed &&
+                          attendanceForRegistration(registration.registration_id)
+                            ?.attendance_enabled && (
+                            <button
+                              className="attendee-checkin-button"
+                              disabled={
+                                attendanceForRegistration(registration.registration_id)
+                                  ?.checked_in ||
+                                !attendanceForRegistration(registration.registration_id)
+                                  ?.check_in_open
+                              }
+                              onClick={() =>
+                                navigate(
+                                  `/my-registration/attendance/scanner?event_id=${registration.event_id}`
+                                )
+                              }
+                            >
+                              {attendanceForRegistration(registration.registration_id)
+                                ?.checked_in ? (
+                                <><CheckCircle2 size={16} /> Entry checked in</>
+                              ) : !attendanceForRegistration(registration.registration_id)
+                                ?.check_in_open ? (
+                                <><Clock3 size={16} /> Check-in closed</>
+                              ) : (
+                                <><ScanLine size={16} /> Check in</>
+                              )}
+                            </button>
+                          )}
 
                         <button
                           className="view-registration-btn"
@@ -1058,7 +1280,6 @@ const MyRegistration = () => {
                   ).substring(0, 90) + "..."
                 : "Join us for an immersive experience with industry leaders and experts."}
             </p>
-
             <div className="tkt-info-grid">
               <div className="tkt-info-block">
                 <CalendarDays className="tkt-info-icon" size={18} />
@@ -1151,7 +1372,11 @@ const MyRegistration = () => {
               includeMargin={false}
             />
           </div>
-          <div className="tkt-qr-label">Scan for Entry</div>
+          <div className="tkt-qr-label">
+            {selectedTicketAttendance?.attendance_enabled
+              ? "Your Event Entry Ticket QR"
+              : "Scan for Entry"}
+          </div>
           <small
             style={{
               color: "#64748b",
@@ -1159,8 +1384,24 @@ const MyRegistration = () => {
               marginTop: "4px",
             }}
           >
-            Present at Gate
+            {selectedTicketAttendance?.attendance_enabled
+              ? "Scan here for self check-in or present at the gate."
+              : "Present at Gate"}
           </small>
+          {selectedTicketAttendance?.attendance_enabled && (
+            <div className="ticket-attendance-state">
+              <strong>
+                {selectedTicketAttendance.checked_in
+                  ? "Entry checked in"
+                  : "Entry check-in pending"}
+              </strong>
+              <span>
+                {selectedTicketAttendance.checked_in
+                  ? formatCheckInTime(selectedTicketAttendance.checked_in_at)
+                  : "Scan this ticket QR or the live event QR at the venue."}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
