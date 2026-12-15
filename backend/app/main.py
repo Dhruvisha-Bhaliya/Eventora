@@ -20,6 +20,7 @@ from app.models.event_attendance_cutoffs import EventAttendanceCutoff
 from app.models.event_check_in_codes import EventCheckInCode
 from app.models.event_views import EventView
 from app.models.event_announcements import EventAnnouncement
+from app.models.contact_messages import ContactMessage
 
 from app.routers.registrations import router as registrations_router
 from app.routers.auth import router as auth_router
@@ -38,6 +39,7 @@ from app.routers.admin.admin_dashboard import router as admin_dashboard_router
 from app.routers.waitlist import router as waitlist_router
 from app.routers.notifications import router as notifications_router
 from app.routers.announcements import router as announcements_router
+from app.routers.contact import router as contact_router
 from app.routers import feedback
 
 app = FastAPI()
@@ -92,6 +94,7 @@ app.include_router(admin_dashboard_router)
 app.include_router(waitlist_router)
 app.include_router(notifications_router)
 app.include_router(announcements_router)
+app.include_router(contact_router)
 app.include_router(feedback.router)
 
 @app.get("/")

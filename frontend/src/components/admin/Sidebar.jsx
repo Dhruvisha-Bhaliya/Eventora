@@ -10,6 +10,7 @@ import {
   ListOrdered,
   LogOut,
   Megaphone,
+  MessageSquareText,
   Mic,
   SlidersHorizontal,
   Users,
@@ -33,6 +34,11 @@ const attendeeItems = [
   { name: 'Participants', path: '/admin/participants', icon: Users },
   { name: 'Attendance', path: '/admin/attendance', icon: ClipboardCheck },
   { name: 'Waitlist', path: '/admin/waitlist', icon: ListOrdered },
+  {
+    name: 'Contact Messages',
+    path: '/admin/contact-messages',
+    icon: MessageSquareText,
+  },
 ];
 
 const isPathInGroup = (pathname, items) =>
