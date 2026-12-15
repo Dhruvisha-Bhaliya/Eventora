@@ -7,6 +7,7 @@ from app.core.security import (
 )
 
 from app.models.users import User
+from app.services.activity_log_service import log_activity
 
 from app.schemas.user import (
     UserCreate,
@@ -16,7 +17,8 @@ from app.schemas.user import (
 
 def register_user(
     db: Session,
-    user_data: UserCreate
+    user_data: UserCreate,
+    request=None,
 ):
     """
     Register a new user.
@@ -88,6 +90,16 @@ def register_user(
 
     # Save user
     db.add(new_user)
+    db.flush()
+    log_activity(
+        db,
+        user_id=new_user.user_id,
+        action="CREATE",
+        entity_type="USER",
+        entity_id=new_user.user_id,
+        description=f"Registered account for '{new_user.email}'.",
+        request=request,
+    )
 
     db.commit()
 

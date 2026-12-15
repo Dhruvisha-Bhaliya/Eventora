@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -20,6 +20,7 @@ from app.services.waitlist_service import (
     resequence_waitlist,
     serialize_waitlist_entry,
 )
+from app.services.activity_log_service import get_request_ip, log_activity
 
 router = APIRouter(prefix="/waitlist", tags=["Waitlist"])
 
@@ -35,6 +36,7 @@ def require_attendee(user: User) -> None:
 @router.post("/events/{event_id}/join", status_code=status.HTTP_201_CREATED)
 def join_waitlist(
     event_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -136,6 +138,16 @@ def join_waitlist(
             notification_type="ORGANIZER_WAITLIST_JOINED",
         )
     )
+    log_activity(
+        db,
+        user_id=current_user.user_id,
+        event_id=event_id,
+        action="CREATE",
+        entity_type="WAITLIST",
+        entity_id=entry.waitlist_id,
+        description=f"Joined waitlist for '{event.title}'.",
+        request=request,
+    )
     db.commit()
     db.refresh(entry)
     return serialize_waitlist_entry(entry, event)
@@ -145,6 +157,7 @@ def join_waitlist(
 @router.post("/events/{event_id}/leave")
 def leave_waitlist(
     event_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -169,6 +182,16 @@ def leave_waitlist(
     resequence_waitlist(db, event_id)
     if was_offered:
         promote_waitlist_if_seat_available(db, event)
+    log_activity(
+        db,
+        user_id=current_user.user_id,
+        event_id=event_id,
+        action="DELETE",
+        entity_type="WAITLIST",
+        entity_id=entry.waitlist_id,
+        description=f"Left waitlist for '{event.title}'.",
+        request=request,
+    )
     db.commit()
     return {"message": "You left the waitlist.", "event_id": event_id}
 

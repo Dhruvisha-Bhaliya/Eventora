@@ -4,10 +4,12 @@ from sqlalchemy import (
     BigInteger,
     DateTime,
     ForeignKey,
+    Integer,
     String,
     Text,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import INET
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -83,6 +85,16 @@ class ActivityLog(Base):
 
     ip_address: Mapped[str | None] = mapped_column(
         INET,
+        nullable=True,
+    )
+
+    request_metadata: Mapped[dict | None] = mapped_column(
+        JSONB,
+        nullable=True,
+    )
+
+    duration_ms: Mapped[int | None] = mapped_column(
+        Integer,
         nullable=True,
     )
 

@@ -2841,9 +2841,40 @@ button {
 }
 
 .register-event-btn.event-ended {
-  background-color: #e5e7eb;
-  color: #6b7280;
-  cursor: not-allowed;
-  border: 1px solid #d1d5db;
+  background-color: #fff7ed;
+  color: #9a3412;
+  cursor: pointer;
+  border: 1px solid #fed7aa;
   opacity: 1;
+  box-shadow: none;
+}
+
+.register-event-btn.event-ended:hover,
+.register-event-btn.event-ended:active {
+  background-color: #ffedd5;
+  color: #9a3412;
+  transform: none;
+  box-shadow: none;
+}
+
+.event-status-registered,
+.event-status-ended {
+  display: inline-flex;
+  align-items: center;
+}
+
+.event-status-registered {
+  color: #166534;
+  font-weight: 700;
+}
+
+.event-status-ended {
+  color: #9a3412;
+  font-weight: 600;
+}
+
+.event-status-registered + .event-status-ended::before {
+  content: '•';
+  margin: 0 8px;
+  color: #fdba74;
 }

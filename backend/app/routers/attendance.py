@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -20,6 +20,7 @@ from app.models.tickets import Ticket
 from app.models.users import User
 from app.models.notifications import Notification
 from app.routers.auth import get_current_user
+from app.services.activity_log_service import get_request_ip, log_activity
 
 
 router = APIRouter(prefix="/attendance", tags=["Attendance"])
@@ -33,6 +34,7 @@ class AttendanceSettingUpdate(BaseModel):
 
 
 class AttendanceCutoffUpdate(BaseModel):
+    opens_at: datetime | None
     closes_at: datetime | None
 
 
@@ -67,20 +69,35 @@ def get_owned_event(
     return event
 
 
-def get_attendance_cutoff(event: Event, db: Session) -> datetime:
+def get_attendance_window(event: Event, db: Session) -> tuple[datetime, datetime]:
     cutoff_setting = (
         db.query(EventAttendanceCutoff)
         .filter(EventAttendanceCutoff.event_id == event.event_id)
         .first()
+    )
+    opens = (
+        cutoff_setting.check_in_opens_at
+        if cutoff_setting is not None and cutoff_setting.check_in_opens_at is not None
+        else event.start_datetime
     )
     cutoff = (
         cutoff_setting.check_in_closes_at
         if cutoff_setting is not None
         else event.end_datetime
     )
+    if opens.tzinfo is None:
+        opens = opens.replace(tzinfo=timezone.utc)
+    else:
+        opens = opens.astimezone(timezone.utc)
     if cutoff.tzinfo is None:
-        return cutoff.replace(tzinfo=timezone.utc)
-    return cutoff.astimezone(timezone.utc)
+        cutoff = cutoff.replace(tzinfo=timezone.utc)
+    else:
+        cutoff = cutoff.astimezone(timezone.utc)
+    return opens, cutoff
+
+
+def get_attendance_cutoff(event: Event, db: Session) -> datetime:
+    return get_attendance_window(event, db)[1]
 
 
 def require_check_in_open(event: Event, db: Session) -> datetime:
@@ -95,8 +112,14 @@ def require_check_in_open(event: Event, db: Session) -> datetime:
             detail="Attendance is not enabled for this event",
         )
 
-    cutoff = get_attendance_cutoff(event, db)
-    if datetime.now(timezone.utc) >= cutoff:
+    opens, cutoff = get_attendance_window(event, db)
+    now = datetime.now(timezone.utc)
+    if now < opens:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Check-in opens at {opens.isoformat()}",
+        )
+    if now >= cutoff:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Check-in closed at {cutoff.isoformat()}",
@@ -110,6 +133,7 @@ def record_check_in(
     registration: Registration,
     current_user: User,
     db: Session,
+    request: Request | None = None,
 ) -> Attendance:
     existing = (
         db.query(Attendance)
@@ -143,6 +167,17 @@ def record_check_in(
             ),
             notification_type="ATTENDANCE_CHECKED_IN",
         )
+    )
+    db.flush()
+    log_activity(
+        db,
+        user_id=current_user.user_id,
+        event_id=registration.event_id,
+        action="CHECK_IN",
+        entity_type="ATTENDANCE",
+        entity_id=attendance.attendance_id,
+        description="Recorded event attendance.",
+        request=request,
     )
 
     try:
@@ -210,8 +245,8 @@ def list_attendance_events(
     } if events else {}
 
     now = datetime.now(timezone.utc)
-    cutoffs = {
-        event.event_id: get_attendance_cutoff(event, db)
+    windows = {
+        event.event_id: get_attendance_window(event, db)
         for event in events
     }
 
@@ -224,10 +259,11 @@ def list_attendance_events(
             "end_datetime": event.end_datetime,
             "status": event.status,
             "attendance_enabled": settings.get(event.event_id, False),
-            "attendance_closes_at": cutoffs[event.event_id],
+            "attendance_opens_at": windows[event.event_id][0],
+            "attendance_closes_at": windows[event.event_id][1],
             "check_in_open": (
                 settings.get(event.event_id, False)
-                and now < cutoffs[event.event_id]
+                and windows[event.event_id][0] <= now < windows[event.event_id][1]
             ),
         }
         for event in events
@@ -238,6 +274,7 @@ def list_attendance_events(
 def update_attendance_settings(
     event_id: int,
     body: AttendanceSettingUpdate,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -295,6 +332,19 @@ def update_attendance_settings(
             )
 
     try:
+        log_activity(
+            db,
+            user_id=current_user.user_id,
+            event_id=event.event_id,
+            action="UPDATE",
+            entity_type="ATTENDANCE_SETTINGS",
+            entity_id=event.event_id,
+            description=(
+                f"{'Enabled' if body.enabled else 'Disabled'} attendance "
+                f"for '{event.title}'."
+            ),
+            request=request,
+        )
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
@@ -307,10 +357,12 @@ def update_attendance_settings(
     return {
         "event_id": event.event_id,
         "attendance_enabled": setting.enabled,
-        "attendance_closes_at": get_attendance_cutoff(event, db),
+        "attendance_opens_at": get_attendance_window(event, db)[0],
+        "attendance_closes_at": get_attendance_window(event, db)[1],
         "check_in_open": (
             setting.enabled
-            and datetime.now(timezone.utc) < get_attendance_cutoff(event, db)
+            and get_attendance_window(event, db)[0] <= datetime.now(timezone.utc)
+            < get_attendance_window(event, db)[1]
         ),
     }
 
@@ -319,6 +371,7 @@ def update_attendance_settings(
 def update_attendance_cutoff(
     event_id: int,
     body: AttendanceCutoffUpdate,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -330,48 +383,65 @@ def update_attendance_cutoff(
         .first()
     )
 
-    if body.closes_at is None:
+    if body.opens_at is None and body.closes_at is None:
         if cutoff_setting is not None:
             db.delete(cutoff_setting)
-        cutoff = get_attendance_cutoff(event, db) if cutoff_setting is None else event.end_datetime
+        opens, cutoff = get_attendance_window(event, db)
     else:
-        closes_at = body.closes_at
+        current_opens, current_closes = get_attendance_window(event, db)
+        opens_at_utc = (
+            body.opens_at.replace(tzinfo=timezone.utc)
+            if body.opens_at is not None and body.opens_at.tzinfo is None
+            else body.opens_at.astimezone(timezone.utc)
+            if body.opens_at is not None
+            else current_opens
+        )
         closes_at_utc = (
-            closes_at.replace(tzinfo=timezone.utc)
-            if closes_at.tzinfo is None
-            else closes_at.astimezone(timezone.utc)
+            body.closes_at.replace(tzinfo=timezone.utc)
+            if body.closes_at is not None and body.closes_at.tzinfo is None
+            else body.closes_at.astimezone(timezone.utc)
+            if body.closes_at is not None
+            else current_closes
         )
-        event_starts_at = (
-            event.start_datetime.replace(tzinfo=timezone.utc)
-            if event.start_datetime.tzinfo is None
-            else event.start_datetime.astimezone(timezone.utc)
-        )
-        if closes_at_utc <= event_starts_at:
+        if closes_at_utc <= opens_at_utc:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Check-in closing time must be after the event start time",
+                detail="Check-in closing time must be after the check-in opening time",
             )
 
         if cutoff_setting is None:
             cutoff_setting = EventAttendanceCutoff(
                 event_id=event.event_id,
+                check_in_opens_at=opens_at_utc,
                 check_in_closes_at=closes_at_utc,
             )
             db.add(cutoff_setting)
         else:
+            cutoff_setting.check_in_opens_at = opens_at_utc
             cutoff_setting.check_in_closes_at = closes_at_utc
-        cutoff = closes_at_utc
+        opens, cutoff = opens_at_utc, closes_at_utc
 
     try:
+        log_activity(
+            db,
+            user_id=current_user.user_id,
+            event_id=event.event_id,
+            action="UPDATE",
+            entity_type="ATTENDANCE_CUTOFF",
+            entity_id=event.event_id,
+            description=f"Updated check-in window for '{event.title}'.",
+            request=request,
+        )
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        logger.exception("Failed to update attendance closing time")
+        logger.exception("Failed to update attendance window")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to update attendance closing time",
+            detail="Failed to update attendance window",
         ) from exc
 
+    opens = opens.replace(tzinfo=timezone.utc) if opens.tzinfo is None else opens
     cutoff = cutoff.replace(tzinfo=timezone.utc) if cutoff.tzinfo is None else cutoff
     setting = (
         db.query(EventAttendanceSettings)
@@ -381,9 +451,11 @@ def update_attendance_cutoff(
     attendance_enabled = bool(setting and setting.enabled)
     return {
         "event_id": event.event_id,
+        "check_in_opens_at": opens,
         "check_in_closes_at": cutoff,
         "check_in_open": (
-            attendance_enabled and datetime.now(timezone.utc) < cutoff
+            attendance_enabled
+            and opens <= datetime.now(timezone.utc) < cutoff
         ),
     }
 
@@ -391,6 +463,7 @@ def update_attendance_cutoff(
 @router.post("/events/{event_id}/check-in-code")
 def create_event_check_in_code(
     event_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -422,6 +495,17 @@ def create_event_check_in_code(
     db.add(check_in_code)
 
     try:
+        db.flush()
+        log_activity(
+            db,
+            user_id=current_user.user_id,
+            event_id=event.event_id,
+            action="CREATE",
+            entity_type="CHECK_IN_CODE",
+            entity_id=check_in_code.code_id,
+            description=f"Generated check-in code for '{event.title}'.",
+            request=request,
+        )
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
@@ -452,7 +536,7 @@ def get_event_attendance(
         .filter(EventAttendanceSettings.event_id == event.event_id)
         .first()
     )
-    closes_at = get_attendance_cutoff(event, db)
+    opens_at, closes_at = get_attendance_window(event, db)
     attendance_enabled = bool(setting and setting.enabled)
 
     rows = (
@@ -501,9 +585,11 @@ def get_event_attendance(
             "start_datetime": event.start_datetime,
             "status": event.status,
             "attendance_enabled": attendance_enabled,
+            "attendance_opens_at": opens_at,
             "attendance_closes_at": closes_at,
             "check_in_open": (
-                attendance_enabled and datetime.now(timezone.utc) < closes_at
+                attendance_enabled
+                and opens_at <= datetime.now(timezone.utc) < closes_at
             ),
         },
         "summary": {
@@ -549,8 +635,8 @@ def get_my_attendance_events(
         .all()
     )
 
-    cutoffs = {
-        event.event_id: get_attendance_cutoff(event, db)
+    windows = {
+        event.event_id: get_attendance_window(event, db)
         for _, event, _, _, _ in rows
     }
     now = datetime.now(timezone.utc)
@@ -561,11 +647,12 @@ def get_my_attendance_events(
             "registration_id": registration.registration_id,
             "title": event.title,
             "start_datetime": event.start_datetime,
-            "attendance_closes_at": cutoffs[event.event_id],
+            "attendance_opens_at": windows[event.event_id][0],
+            "attendance_closes_at": windows[event.event_id][1],
             "attendance_enabled": bool(settings and settings.enabled),
             "check_in_open": (
                 bool(settings and settings.enabled)
-                and now < cutoffs[event.event_id]
+                and windows[event.event_id][0] <= now < windows[event.event_id][1]
             ),
             "checked_in": attendance is not None,
             "checked_in_at": attendance.checked_in_at if attendance else None,
@@ -578,6 +665,7 @@ def get_my_attendance_events(
 def self_check_in(
     token: str,
     event_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -659,7 +747,13 @@ def self_check_in(
             detail="Your ticket is not active",
         )
 
-    attendance = record_check_in(ticket, registration, current_user, db)
+    attendance = record_check_in(
+        ticket,
+        registration,
+        current_user,
+        db,
+        request,
+    )
     result = attendance_result(attendance, ticket, registration, current_user)
     result["event_title"] = event.title
     result["scanned_qr_type"] = "EVENT_CHECK_IN"
@@ -670,6 +764,7 @@ def self_check_in(
 def self_check_in_with_ticket(
     qr_token: str,
     event_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -731,7 +826,13 @@ def self_check_in_with_ticket(
             detail="This ticket is not for your confirmed registration to this event",
         )
 
-    attendance = record_check_in(ticket, registration, current_user, db)
+    attendance = record_check_in(
+        ticket,
+        registration,
+        current_user,
+        db,
+        request,
+    )
     result = attendance_result(attendance, ticket, registration, current_user)
     result["event_title"] = event.title
     result["scanned_qr_type"] = "EVENTORA_TICKET"
@@ -742,6 +843,7 @@ def self_check_in_with_ticket(
 def check_in_from_roster(
     event_id: int,
     registration_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -801,5 +903,11 @@ def check_in_from_roster(
             detail="This attendee does not have an active ticket",
         )
 
-    attendance = record_check_in(ticket, registration, current_user, db)
+    attendance = record_check_in(
+        ticket,
+        registration,
+        current_user,
+        db,
+        request,
+    )
     return attendance_result(attendance, ticket, registration, participant)

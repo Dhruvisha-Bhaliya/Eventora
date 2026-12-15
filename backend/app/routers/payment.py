@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -24,6 +24,7 @@ from app.models.refunds import Refund
 from app.models.notifications import Notification
 from app.services.waitlist_service import promote_waitlist_if_seat_available
 from app.services.event_deadline import check_registration_open
+from app.services.activity_log_service import get_request_ip, log_activity
 
 
 router = APIRouter(prefix="/payments", tags=["Eventora Payments"])
@@ -84,6 +85,7 @@ def get_payment_or_404(db, payment_id, user_id, lock=False):
 @router.post("/initiate", status_code=status.HTTP_201_CREATED)
 def initiate_payment(
     payload: PaymentInitiate,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -283,6 +285,17 @@ def initiate_payment(
         )
 
         db.add(payment)
+        db.flush()
+        log_activity(
+            db,
+            user_id=current_user.user_id,
+            event_id=event.event_id,
+            action="CREATE",
+            entity_type="PAYMENT",
+            entity_id=payment.payment_id,
+            description=f"Initiated payment for registration #{registration.registration_id}.",
+            request=request,
+        )
         db.commit()
         db.refresh(payment)
 
@@ -314,6 +327,7 @@ def initiate_payment(
 def complete_mock_payment(
     payment_id: int,
     payload: MockPaymentComplete,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -388,6 +402,16 @@ def complete_mock_payment(
 
         if payload.outcome == "FAILED":
             payment.status = "FAILED"
+            log_activity(
+                db,
+                user_id=current_user.user_id,
+                event_id=payment.event_id,
+                action="UPDATE",
+                entity_type="PAYMENT",
+                entity_id=payment.payment_id,
+                description="Marked mock payment as failed.",
+                request=request,
+            )
             db.commit()
             return {
                 "message": "Simulated payment failed",
@@ -423,6 +447,16 @@ def complete_mock_payment(
                     notification_type="ORGANIZER_PAYMENT_CONFIRMED",
                 )
             )
+        log_activity(
+            db,
+            user_id=current_user.user_id,
+            event_id=payment.event_id,
+            action="UPDATE",
+            entity_type="PAYMENT",
+            entity_id=payment.payment_id,
+            description="Completed payment and confirmed registration.",
+            request=request,
+        )
         db.commit()
         db.refresh(payment)
         db.refresh(ticket)
@@ -515,6 +549,7 @@ def get_registration_ticket(
 @router.post("/registration/{registration_id}/cancel")
 def cancel_registration(
     registration_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -706,6 +741,16 @@ def cancel_registration(
         )
 
         promote_waitlist_if_seat_available(db, event)
+        log_activity(
+            db,
+            user_id=current_user.user_id,
+            event_id=event.event_id,
+            action="CANCEL",
+            entity_type="REGISTRATION",
+            entity_id=registration.registration_id,
+            description=f"Cancelled registration for '{event.title}' and issued a refund.",
+            request=request,
+        )
 
         # --------------------------------------------------------------
         # 9. Commit everything together

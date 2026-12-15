@@ -41,6 +41,7 @@ from app.services.waitlist_service import (
     resequence_waitlist,
 )
 from app.services.event_deadline import check_registration_open
+from app.services.activity_log_service import get_request_ip, log_activity
 def generate_registration_number():
     return f"EVR-{uuid.uuid4().hex[:8].upper()}"
 
@@ -934,6 +935,16 @@ async def create_registration(
 
     try:
         save_registration_sessions(registration.registration_id, session_detail)
+        log_activity(
+            db,
+            user_id=current_user.user_id,
+            event_id=event.event_id,
+            action="CREATE",
+            entity_type="REGISTRATION",
+            entity_id=registration.registration_id,
+            description=f"Registered for '{event.title}'.",
+            request=request,
+        )
         db.commit()
 
         db.refresh(registration)

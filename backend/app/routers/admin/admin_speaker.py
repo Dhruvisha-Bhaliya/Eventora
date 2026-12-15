@@ -3,12 +3,15 @@ from fastapi import (
     Depends,
     HTTPException,
     Query,
+    Request,
     status,
 )
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.models.event_speaker import EventSpeaker
 from app.models.speaker import Speaker
+from app.models.session_speaker import SessionSpeaker
 from app.models.users import User
 from app.routers.auth import get_current_user
 from app.schemas.admin.admin_speakerSchema import (
@@ -24,6 +27,7 @@ from app.services.speaker_service import (
     update_speaker,
     deactivate_speaker,
 )
+from app.services.activity_log_service import get_request_ip, log_activity
 
 
 router = APIRouter(
@@ -55,6 +59,7 @@ def check_organizer(current_user: User):
 )
 def create_speaker_route(
     speaker_data: SpeakerCreate,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -75,7 +80,18 @@ def create_speaker_route(
     speaker = create_speaker(
         db=db,
         speaker_data=data,
+        commit=False,
     )
+    log_activity(
+        db,
+        user_id=current_user.user_id,
+        action="CREATE",
+        entity_type="SPEAKER",
+        entity_id=speaker.speaker_id,
+        description=f"Created speaker '{data.full_name}'.",
+        request=request,
+    )
+    db.commit()
 
     return speaker
 
@@ -143,6 +159,7 @@ def get_one_speaker(
 def update_speaker_route(
     speaker_id: int,
     speaker_data: SpeakerUpdate,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -191,6 +208,15 @@ def update_speaker_route(
         }
     ) if speaker_data.full_name is not None else speaker_data
 
+    log_activity(
+        db,
+        user_id=current_user.user_id,
+        action="UPDATE",
+        entity_type="SPEAKER",
+        entity_id=speaker.speaker_id,
+        description=f"Updated speaker '{speaker.full_name}'.",
+        request=request,
+    )
     speaker = update_speaker(
         db=db,
         speaker=speaker,
@@ -204,10 +230,10 @@ def update_speaker_route(
 # DELETE - Deactivate Speaker
 # =========================================================
 
-@router.delete("/speakers/{speaker_id}")
+@router.delete("/{speaker_id}")
 def delete_speaker(
     speaker_id: int,
-
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -218,8 +244,7 @@ def delete_speaker(
         )
 
     speaker = db.query(Speaker).filter(
-        Speaker.speaker_id == speaker_id,
-        Speaker.organizer_id == current_user.user_id # Ensures organizer owns the speaker
+        Speaker.speaker_id == speaker_id
     ).first()
 
     if not speaker:
@@ -228,10 +253,22 @@ def delete_speaker(
             detail="Speaker not found."
         )
 
-    # 1. Delete associated session links first to prevent foreign key constraint errors
-    db.query(SessionSpeaker).filter(SessionSpeaker.speaker_id == speaker_id).delete()
+    db.query(EventSpeaker).filter(
+        EventSpeaker.speaker_id == speaker_id
+    ).delete(synchronize_session=False)
+    db.query(SessionSpeaker).filter(
+        SessionSpeaker.speaker_id == speaker_id
+    ).delete(synchronize_session=False)
 
-    # 2. Delete the speaker record
+    log_activity(
+        db,
+        user_id=current_user.user_id,
+        action="DELETE",
+        entity_type="SPEAKER",
+        entity_id=speaker.speaker_id,
+        description=f"Deleted speaker '{speaker.full_name}'.",
+        request=request,
+    )
     db.delete(speaker)
     db.commit()
 

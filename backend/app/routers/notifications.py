@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -10,6 +10,7 @@ from app.models.notifications import Notification
 from app.models.registrations import Registration
 from app.models.users import User
 from app.routers.auth import get_current_user
+from app.services.activity_log_service import get_request_ip, log_activity
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
@@ -175,6 +176,7 @@ def track_event_view(
 @router.patch("/{notification_id}/read")
 def mark_notification_read(
     notification_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -189,12 +191,22 @@ def mark_notification_read(
     if notification is None:
         raise HTTPException(status_code=404, detail="Notification not found.")
     notification.is_read = True
+    log_activity(
+        db,
+        user_id=current_user.user_id,
+        action="UPDATE",
+        entity_type="NOTIFICATION",
+        entity_id=notification.notification_id,
+        description="Marked notification as read.",
+        request=request,
+    )
     db.commit()
     return _serialize_notification(notification)
 
 
 @router.patch("/read-all")
 def mark_all_notifications_read(
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -206,6 +218,14 @@ def mark_all_notifications_read(
         )
         .update({Notification.is_read: True}, synchronize_session=False)
     )
+    log_activity(
+        db,
+        user_id=current_user.user_id,
+        action="UPDATE",
+        entity_type="NOTIFICATION",
+        description="Marked all notifications as read.",
+        request=request,
+    )
     db.commit()
     return {"message": "All notifications marked as read."}
 
@@ -213,6 +233,7 @@ def mark_all_notifications_read(
 @router.delete("/{notification_id}")
 def delete_notification(
     notification_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -226,6 +247,15 @@ def delete_notification(
     )
     if notification is None:
         raise HTTPException(status_code=404, detail="Notification not found.")
+    log_activity(
+        db,
+        user_id=current_user.user_id,
+        action="DELETE",
+        entity_type="NOTIFICATION",
+        entity_id=notification.notification_id,
+        description="Deleted notification.",
+        request=request,
+    )
     db.delete(notification)
     db.commit()
     return {"message": "Notification deleted."}

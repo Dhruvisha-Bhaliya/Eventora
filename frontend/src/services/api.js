@@ -425,6 +425,38 @@ export const deleteAdminCategory = async (categoryId) => {
   return handleCategoryResponse(response, 'Failed to delete category.');
 };
 
+export const getAdminActivityLogs = async (filters = {}) => {
+  const token = getAuthToken();
+  if (!token) {
+    throw new Error('You are not logged in.');
+  }
+
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== '' && value !== null && value !== undefined) {
+      params.set(key, value);
+    }
+  });
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/admin/activity-logs?${params.toString()}`,
+    {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    }
+  );
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to fetch activity logs.');
+  }
+
+  return data;
+};
+
 export const updateEventStatus = async (eventId, newStatus) => {
   const token = getAuthToken();
 
@@ -1148,7 +1180,7 @@ export const updateAttendanceSettings = async (eventId, enabled) => {
   return data;
 };
 
-export const updateAttendanceCutoff = async (eventId, closesAt) => {
+export const updateAttendanceCutoff = async (eventId, opensAt, closesAt) => {
   const token = getAuthToken();
   if (!token) throw new Error('Please login first.');
 
@@ -1160,7 +1192,7 @@ export const updateAttendanceCutoff = async (eventId, closesAt) => {
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ closes_at: closesAt }),
+      body: JSON.stringify({ opens_at: opensAt, closes_at: closesAt }),
     }
   );
   const data = await response.json();

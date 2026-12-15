@@ -22,6 +22,7 @@ import {
     updateEventCustomField,
     deleteEventCustomField,
 } from "../../services/api";
+import { showConfirmDialog, showErrorAlert, showSuccessToast } from "../../utils/alerts";
 
 import "../../styles/admin/EventCustomFields.css";
 
@@ -378,9 +379,11 @@ const EventCustomFields = () => {
     // ============================================================
 
     const handleDelete = async (fieldId) => {
-        const confirmed = window.confirm(
-            "Delete this registration question?"
-        );
+        const confirmed = await showConfirmDialog({
+            title: "Delete registration question?",
+            text: "This question will be permanently deleted.",
+            confirmButtonText: "Delete",
+        });
 
         if (!confirmed) {
             return;
@@ -395,6 +398,7 @@ const EventCustomFields = () => {
             setSuccess(
                 "Registration question deleted successfully."
             );
+            await showSuccessToast("Registration question deleted successfully!");
 
             await loadFields(
                 selectedEvent.event_id
@@ -408,6 +412,10 @@ const EventCustomFields = () => {
             setError(
                 err.message ||
                 "Failed to delete registration question."
+            );
+            await showErrorAlert(
+                "Delete failed",
+                err.message || "Failed to delete registration question."
             );
         }
     };

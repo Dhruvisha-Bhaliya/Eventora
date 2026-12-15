@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -12,6 +12,7 @@ from app.schemas.admin.admin_category import (
     CategoryResponse,
     CategoryUpdate,
 )
+from app.services.activity_log_service import get_request_ip, log_activity
 
 router = APIRouter(
     prefix="/api/admin/categories",
@@ -110,6 +111,7 @@ def get_category_by_id(
 )
 def create_category(
     data: CategoryCreate,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -128,6 +130,16 @@ def create_category(
             is_active=data.is_active,
         )
         db.add(category)
+        db.flush()
+        log_activity(
+            db,
+            user_id=current_user.user_id,
+            action="CREATE",
+            entity_type="CATEGORY",
+            entity_id=category.category_id,
+            description=f"Created category '{category.name}'.",
+            request=request,
+        )
         db.commit()
         db.refresh(category)
         return category_to_dict(category, 0)
@@ -145,6 +157,7 @@ def create_category(
 def update_category(
     category_id: int,
     data: CategoryUpdate,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -177,6 +190,15 @@ def update_category(
             if key == "description" or value is not None:
                 setattr(category, key, value)
 
+        log_activity(
+            db,
+            user_id=current_user.user_id,
+            action="UPDATE",
+            entity_type="CATEGORY",
+            entity_id=category.category_id,
+            description=f"Updated category '{category.name}'.",
+            request=request,
+        )
         db.commit()
         db.refresh(category)
         return category_to_dict(category, count_events(db, category_id))
@@ -193,6 +215,7 @@ def update_category(
 @router.patch("/{category_id}/toggle", response_model=CategoryResponse)
 def toggle_category_status(
     category_id: int,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -211,6 +234,18 @@ def toggle_category_status(
         )
 
     category.is_active = not category.is_active
+    log_activity(
+        db,
+        user_id=current_user.user_id,
+        action="UPDATE",
+        entity_type="CATEGORY",
+        entity_id=category.category_id,
+        description=(
+            f"Set category '{category.name}' to "
+            f"{'active' if category.is_active else 'inactive'}."
+        ),
+        request=request,
+    )
     db.commit()
     db.refresh(category)
 
@@ -221,6 +256,7 @@ def toggle_category_status(
 @router.delete("/{category_id}", status_code=status.HTTP_200_OK)
 def delete_category(
     category_id: int,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -248,6 +284,15 @@ def delete_category(
             ),
         )
 
+    log_activity(
+        db,
+        user_id=current_user.user_id,
+        action="DELETE",
+        entity_type="CATEGORY",
+        entity_id=category.category_id,
+        description=f"Deleted category '{category.name}'.",
+        request=request,
+    )
     db.delete(category)
     db.commit()
 
