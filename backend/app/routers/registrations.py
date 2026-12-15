@@ -40,7 +40,7 @@ from app.services.waitlist_service import (
     get_registration_count,
     resequence_waitlist,
 )
-
+from app.services.event_deadline import check_registration_open
 def generate_registration_number():
     return f"EVR-{uuid.uuid4().hex[:8].upper()}"
 
@@ -603,21 +603,10 @@ async def create_registration(
     # 4. Check Registration Deadline
     # --------------------------------------------------------
 
-    now = datetime.now(timezone.utc)
-
-    deadline = event.registration_deadline
-
-    if deadline.tzinfo is None:
-
-        deadline = deadline.replace(
-            tzinfo=timezone.utc
-        )
-
-    if deadline <= now:
-
+    if not check_registration_open(event):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Registration deadline has passed"
+            detail="Registration deadline has passed or the event has ended. You cannot register for this event."
         )
 
     # --------------------------------------------------------

@@ -130,6 +130,16 @@ const MyRegistration = () => {
     });
   };
 
+  const isRegistrationClosed = () => {
+        const deadline = eventDetails?.event?.registration_deadline;
+        const eventEnd = eventDetails?.event?.end_datetime;
+
+        return (
+                (deadline && Date.now() >= new Date(deadline).getTime()) ||
+                (eventEnd && Date.now() >= new Date(eventEnd).getTime())
+            );
+    };
+
   const formatCheckInTime = (value) => {
     if (!value) return "";
     return new Date(value).toLocaleString("en-IN", {
@@ -385,6 +395,21 @@ const MyRegistration = () => {
               </span>
             </div>
           </div>
+
+          {!detailsLoading &&
+                selectedRegistration.status === "PENDING_PAYMENT" &&
+                isRegistrationClosed() && (
+                    <div className="registration-deadline-warning">
+                    <AlertCircle size={20} />
+                    <div>
+                        <strong>Registration Deadline Ended</strong>
+                        <p>
+                        The registration deadline has passed or the event has ended.
+                        You can no longer complete payment for this event.
+                        </p>
+                    </div>
+                    </div>
+            )}
 
           {detailsLoading ? (
             <div className="registration-loader" style={{ minHeight: "300px" }}>
@@ -857,26 +882,39 @@ const MyRegistration = () => {
 
                   {/* PAYMENT BUTTON */}
                   {selectedRegistration.status === "PENDING_PAYMENT" && (
-                    <div className="registration-ticket-card pending-card">
-                      <div className="ticket-card-icon pending">
-                        <CreditCard size={21} />
-                      </div>
-                      <div>
-                        <h3>Payment Pending</h3>
-                        <p>Complete your payment to confirm your registration.</p>
-                      </div>
-                      <button
-                        onClick={() =>
-                          navigate(
-                            `/payment?registration_id=${selectedRegistration.registration_id}`
-                          )
-                        }
-                      >
-                        <CreditCard size={15} />
-                        Complete Payment
-                      </button>
-                    </div>
-                  )}
+                        <div className="registration-ticket-card pending-card">
+                            <div className="ticket-card-icon pending">
+                            <CreditCard size={21} />
+                            </div>
+
+                            <div>
+                            <h3>
+                                {isRegistrationClosed()
+                                ? "Payment Closed"
+                                : "Payment Pending"}
+                            </h3>
+
+                            <p>
+                                {isRegistrationClosed()
+                                ? "The registration deadline has passed. Payment is no longer available."
+                                : "Complete your payment to confirm your registration."}
+                            </p>
+                            </div>
+
+                            {!isRegistrationClosed() && (
+                            <button
+                                onClick={() =>
+                                navigate(
+                                    `/payment?registration_id=${selectedRegistration.registration_id}`
+                                )
+                                }
+                            >
+                                <CreditCard size={15} />
+                                Complete Payment
+                            </button>
+                            )}
+                        </div>
+                    )}
                 </aside>
               </div>
 
