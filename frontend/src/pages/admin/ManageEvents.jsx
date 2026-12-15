@@ -8,7 +8,8 @@ import '../../styles/admin/EventIcons.css';
 import CreateEvent from './CreateEvent'; // Adjust path if necessary
 import EditEvent from './EditEvent';    // Adjust path to your EditEvent file
 import '../../styles/admin/ManageEvents.css';
-import { updateEventStatus } from './../../services/api';
+import { deleteEvent, updateEventStatus } from './../../services/api';
+import { showConfirmDialog, showErrorAlert, showSuccessToast } from '../../utils/alerts';
 
 const API_BASE_URL = 'http://127.0.0.1:8000';
 const DEFAULT_BANNER = 'https://via.placeholder.com/1200x400?text=No+Event+Banner+Available';
@@ -70,28 +71,22 @@ const ManageEvents = ({ onEditClick }) => {
   }, []);
 
   const handleDelete = async (eventId) => {
-    if (!window.confirm('Are you sure you want to delete this event?')) return;
+    const confirmed = await showConfirmDialog({
+      title: 'Delete event?',
+      text: 'This event will be permanently deleted.',
+      confirmButtonText: 'Delete',
+    });
+    if (!confirmed) return;
 
     try {
-      let token =
-        localStorage.getItem('token') ||
-        sessionStorage.getItem('token') ||
-        localStorage.getItem('access_token') ||
-        sessionStorage.getItem('access_token');
-
-      if (token) token = token.replace(/^"(.*)"$/, '$1').trim();
-
-      await axios.delete(`${API_BASE_URL}/api/admin/events/${eventId}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+      await deleteEvent(eventId);
       setEvents((prevEvents) => prevEvents.filter((evt) => evt.event_id !== eventId));
       if (currentView === 'view' || currentView === 'edit') {
         setCurrentView('list');
       }
+      await showSuccessToast('Event deleted successfully!');
     } catch (err) {
-      alert(err.response?.data?.detail || 'Failed to delete event.');
+      await showErrorAlert('Delete failed', err.response?.data?.detail || 'Failed to delete event.');
     }
   };
 
@@ -131,8 +126,9 @@ const ManageEvents = ({ onEditClick }) => {
           e.event_id === evt.event_id ? { ...e, status: nextStatus } : e
         )
       );
+      await showSuccessToast(`Event ${nextStatus === 'PUBLISHED' ? 'published' : 'saved as draft'} successfully!`);
     } catch (err) {
-      alert(err.message || 'Failed to change event status.');
+      await showErrorAlert('Status update failed', err.message || 'Failed to change event status.');
     }
   };
 

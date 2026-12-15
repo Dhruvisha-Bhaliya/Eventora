@@ -1,11 +1,12 @@
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.users import User
 from app.routers.auth import get_current_user
+from app.services.activity_log_service import get_request_ip, log_activity
 
 
 router = APIRouter(
@@ -41,6 +42,7 @@ def get_my_profile(
 @router.put("/me")
 def update_my_profile(
     payload: ProfileUpdate,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -81,6 +83,15 @@ def update_my_profile(
         current_user.full_name = full_name
         current_user.email = email
         current_user.phone = phone
+        log_activity(
+            db,
+            user_id=current_user.user_id,
+            action="UPDATE",
+            entity_type="PROFILE",
+            entity_id=current_user.user_id,
+            description="Updated profile details.",
+            request=request,
+        )
 
         db.commit()
         db.refresh(current_user)

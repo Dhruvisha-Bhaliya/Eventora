@@ -36,6 +36,7 @@ import {
   getMyAttendanceEvents,
   getEventAnnouncements,
 } from "../../services/api";
+import { showErrorAlert, showSuccessToast } from "../../utils/alerts";
 
 import "../../styles/user/MyRegistrations.css";
 
@@ -312,8 +313,12 @@ const MyRegistration = () => {
     }
 
     setShowTicketModal(true);
+    await showSuccessToast("Ticket loaded successfully!");
   } catch (err) {
-    alert(err.message || "Could not load ticket pass.");
+    await showErrorAlert(
+      "Ticket unavailable",
+      err.message || "Could not load the ticket pass."
+    );
   }
 };
 

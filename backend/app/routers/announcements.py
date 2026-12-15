@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -11,6 +11,7 @@ from app.models.notifications import Notification
 from app.models.registrations import Registration
 from app.models.users import User
 from app.routers.auth import get_current_user
+from app.services.activity_log_service import get_request_ip, log_activity
 
 router = APIRouter(prefix="/announcements", tags=["Event Announcements"])
 
@@ -96,6 +97,7 @@ def get_event_announcements(
 def create_event_announcement(
     event_id: int,
     payload: AnnouncementCreate,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -156,6 +158,16 @@ def create_event_announcement(
             )
             for attendee_id in attendee_ids
         ]
+    )
+    log_activity(
+        db,
+        user_id=current_user.user_id,
+        event_id=event.event_id,
+        action="CREATE",
+        entity_type="ANNOUNCEMENT",
+        entity_id=announcement.announcement_id,
+        description=f"Published announcement '{announcement.title}'.",
+        request=request,
     )
     db.commit()
     db.refresh(announcement)

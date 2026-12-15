@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -19,6 +19,7 @@ from app.services.event_session_storage import (
     get_event_session_settings,
     save_event_session_settings,
 )
+from app.services.activity_log_service import get_request_ip, log_activity
 
 
 router = APIRouter(
@@ -268,6 +269,7 @@ def create_event_session(
     is_optional: bool = False,
     capacity: int | None = None,
     registration_open: bool = True,
+    request: Request = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -308,6 +310,16 @@ def create_event_session(
             is_optional,
             capacity,
             registration_open,
+        )
+        log_activity(
+            db,
+            user_id=current_user.user_id,
+            event_id=event_id,
+            action="CREATE",
+            entity_type="EVENT_SESSION",
+            entity_id=new_session.session_id,
+            description=f"Created session '{new_session.session_name}'.",
+            request=request,
         )
         db.commit()
         db.refresh(new_session)
@@ -371,6 +383,7 @@ def update_event_session(
     is_optional: bool = False,
     capacity: int | None = None,
     registration_open: bool = True,
+    request: Request = None,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -423,6 +436,16 @@ def update_event_session(
             capacity,
             registration_open,
         )
+        log_activity(
+            db,
+            user_id=current_user.user_id,
+            event_id=session.session_event_id,
+            action="UPDATE",
+            entity_type="EVENT_SESSION",
+            entity_id=session.session_id,
+            description=f"Updated session '{session.session_name}'.",
+            request=request,
+        )
         db.commit()
         db.refresh(session)
     except (SQLAlchemyError, OSError, ValueError):
@@ -446,6 +469,7 @@ def update_event_session(
 @router.delete("/{session_id}")
 def delete_event_session(
     session_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -469,6 +493,16 @@ def delete_event_session(
 
     previous_settings = get_event_session_settings(event.event_id).get(str(session_id))
     try:
+        log_activity(
+            db,
+            user_id=current_user.user_id,
+            event_id=event.event_id,
+            action="DELETE",
+            entity_type="EVENT_SESSION",
+            entity_id=session.session_id,
+            description=f"Deleted session '{session.session_name}'.",
+            request=request,
+        )
         db.delete(session)
         delete_event_session_settings(event.event_id, session_id)
         db.commit()
@@ -550,6 +584,7 @@ def get_session_speakers(
 def save_session_speakers(
     session_id: int,
     payload: SessionSpeakersPayload,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -628,6 +663,16 @@ def save_session_speakers(
                 )
             )
 
+        log_activity(
+            db,
+            user_id=current_user.user_id,
+            event_id=session.session_event_id,
+            action="UPDATE",
+            entity_type="SESSION_SPEAKERS",
+            entity_id=session.session_id,
+            description=f"Updated speakers for session '{session.session_name}'.",
+            request=request,
+        )
         db.commit()
 
     except Exception:

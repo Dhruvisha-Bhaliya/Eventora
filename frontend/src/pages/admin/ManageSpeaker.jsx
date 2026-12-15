@@ -7,6 +7,8 @@ import {
 import '../../styles/admin/EventIcons.css';
 import '../../styles/admin/ManageSpeaker.css';
 import Event_speakerManagement from '../../pages/admin/event_speakerManagement';
+import { showConfirmDialog, showErrorAlert, showSuccessToast } from '../../utils/alerts';
+import { deleteSpeaker } from '../../services/api';
 
 const API_BASE_URL = 'http://127.0.0.1:8000';
 const DEFAULT_AVATAR = 'https://via.placeholder.com/150?text=No+Image';
@@ -67,22 +69,15 @@ const ManageSpeakers = ({ onEditClick }) => {
   }, []);
 
   const handleDelete = async (speakerId) => {
-    if (!window.confirm('Are you sure you want to permanently delete this speaker?')) return;
+    const confirmed = await showConfirmDialog({
+      title: 'Delete speaker?',
+      text: 'This speaker will be permanently deleted.',
+      confirmButtonText: 'Delete',
+    });
+    if (!confirmed) return;
 
     try {
-      let token =
-        localStorage.getItem('token') ||
-        sessionStorage.getItem('token') ||
-        localStorage.getItem('access_token') ||
-        sessionStorage.getItem('access_token');
-
-      if (token) token = token.replace(/^"(.*)"$/, '$1').trim();
-
-      await axios.delete(`${API_BASE_URL}/api/admin/speakers/${speakerId}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+      await deleteSpeaker(speakerId);
       
       // Remove deleted speaker from local state list instantly
       setSpeakers((prev) => prev.filter((s) => s.speaker_id !== speakerId));
@@ -91,12 +86,13 @@ const ManageSpeakers = ({ onEditClick }) => {
         setCurrentView('list');
         setSelectedSpeaker(null);
       }
+      await showSuccessToast('Speaker deleted successfully!');
     } catch (err) {
       console.error('Delete speaker error:', err);
       const errorMsg =
         err.response?.data?.detail ||
         'Failed to delete speaker. Please try again.';
-      alert(errorMsg);
+      await showErrorAlert('Delete failed', errorMsg);
     }
   };
 
@@ -132,8 +128,12 @@ const ManageSpeakers = ({ onEditClick }) => {
       if (selectedSpeaker && selectedSpeaker.speaker_id === speaker.speaker_id) {
         setSelectedSpeaker((prev) => ({ ...prev, is_active: nextStatus }));
       }
+      await showSuccessToast(`Speaker ${nextStatus ? 'activated' : 'deactivated'} successfully!`);
     } catch (err) {
-      alert(err.response?.data?.detail || 'Failed to update speaker status.');
+      await showErrorAlert(
+        'Status update failed',
+        err.response?.data?.detail || 'Failed to update speaker status.'
+      );
     }
   };
 

@@ -37,6 +37,7 @@ const formatEvent = (event) => {
         categoryColor: 'orange',
         image,
         price: event.is_paid ? `${event.currency || 'INR'} ${event.price}` : 'Free',
+        endDate: event.end_datetime,
     };
 };
 

@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 
 import MainLayout from "../../layouts/user/MainLayout";
+import { showErrorAlert, showSuccessToast } from "../../utils/alerts";
 
 import {
   API_BASE_URL,
@@ -1102,6 +1103,9 @@ const EventRegistration = () => {
         return;
       }
       setSuccess(true);
+      await showSuccessToast(
+        result.status === "CONFIRMED" ? "Registration confirmed!" : "Registration submitted!"
+      );
 
       if (result.status === "CONFIRMED" && capabilities.ticket === true) {
         try {
@@ -1128,6 +1132,7 @@ const EventRegistration = () => {
       setError("");
       const entry = await joinEventWaitlist(Number(eventId));
       setWaitlistEntry(entry);
+      await showSuccessToast("You joined the waitlist!");
     } catch (waitlistError) {
       setError(waitlistError?.message || "Failed to join the waitlist.");
     } finally {
@@ -1141,6 +1146,7 @@ const EventRegistration = () => {
       setError("");
       await leaveEventWaitlist(Number(eventId));
       setWaitlistEntry(null);
+      await showSuccessToast("You left the waitlist!");
     } catch (waitlistError) {
       setError(waitlistError?.message || "Failed to leave the waitlist.");
     } finally {
@@ -1367,12 +1373,17 @@ const renderRegistered = () => (
               try {
                 const res = await createTicket(registration.registration_id);
                 setTicket(res?.ticket || res);
-              } catch (e) {
+                await showSuccessToast("Ticket loaded successfully!");
+              } catch {
                 try {
                   const t = await getMyTicket(registration.registration_id);
                   setTicket(t);
-                } catch (err) {
-                  alert("Unable to generate ticket right now. Please refresh the page.");
+                  await showSuccessToast("Ticket loaded successfully!");
+                } catch {
+                  await showErrorAlert(
+                    "Ticket unavailable",
+                    "Unable to generate the ticket right now. Please refresh the page."
+                  );
                 }
               }
             }}
@@ -1874,14 +1885,16 @@ const renderRegistered = () => (
                             });
 
                             setCancelStep("success");
+                            await showSuccessToast("Cancellation submitted successfully!");
                         } catch (err) {
                             console.error("Cancellation/refund failed:", err);
 
-                            alert(
-                            err?.response?.data?.detail ||
-                            err?.response?.data?.message ||
-                            err?.message ||
-                            "Cancellation failed. Please try again."
+                            await showErrorAlert(
+                              "Cancellation failed",
+                              err?.response?.data?.detail ||
+                              err?.response?.data?.message ||
+                              err?.message ||
+                              "Please try again."
                             );
 
                             setCancelStep("review");

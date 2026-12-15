@@ -4,6 +4,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from app.database import engine, Base
 import os
+import time
 
 from app.models.users import User
 from app.models.categories import Category
@@ -41,8 +42,15 @@ from app.routers.notifications import router as notifications_router
 from app.routers.announcements import router as announcements_router
 from app.routers.contact import router as contact_router
 from app.routers import feedback
+from app.routers.admin.activity_logs import router as activity_logs_router
 
 app = FastAPI()
+
+
+@app.middleware("http")
+async def track_activity_request_duration(request, call_next):
+    request.state.activity_started_at = time.perf_counter()
+    return await call_next(request)
 
 os.makedirs("uploads/profile_images", exist_ok=True)
 os.makedirs("uploads/event_images", exist_ok=True)
@@ -50,6 +58,20 @@ os.makedirs("uploads/event_images", exist_ok=True)
 Base.metadata.create_all(
     bind=engine
 )
+
+with engine.begin() as connection:
+    connection.execute(text("""
+        ALTER TABLE activity_logs
+        ADD COLUMN IF NOT EXISTS request_metadata JSONB
+    """))
+    connection.execute(text("""
+        ALTER TABLE activity_logs
+        ADD COLUMN IF NOT EXISTS duration_ms INTEGER
+    """))
+    connection.execute(text("""
+        ALTER TABLE event_attendance_cutoffs
+        ADD COLUMN IF NOT EXISTS check_in_opens_at TIMESTAMPTZ
+    """))
 
 app.mount(
     "/uploads",
@@ -96,6 +118,7 @@ app.include_router(notifications_router)
 app.include_router(announcements_router)
 app.include_router(contact_router)
 app.include_router(feedback.router)
+app.include_router(activity_logs_router)
 
 @app.get("/")
 def test_database():

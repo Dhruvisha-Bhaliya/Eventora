@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -10,6 +10,7 @@ from app.models.tickets import Ticket
 
 from app.routers.auth import get_current_user
 from app.services.event_session_storage import get_registration_sessions
+from app.services.activity_log_service import get_request_ip, log_activity
 
 
 router = APIRouter(
@@ -36,6 +37,7 @@ def ticket_session_details(registration_id: int):
 )
 def create_ticket(
     registration_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -108,6 +110,17 @@ def create_ticket(
     )
 
     db.add(ticket)
+    db.flush()
+    log_activity(
+        db,
+        user_id=current_user.user_id,
+        event_id=registration.event_id,
+        action="CREATE",
+        entity_type="TICKET",
+        entity_id=ticket.ticket_id,
+        description=f"Generated ticket for registration #{registration.registration_id}.",
+        request=request,
+    )
 
     try:
         db.commit()

@@ -9,6 +9,7 @@ from fastapi import (
     File,
     Form,
     HTTPException,
+    Request,
     UploadFile,
     status,
 )
@@ -35,6 +36,7 @@ from app.schemas.admin.admin_event import (
 )
 
 from app.routers.auth import get_current_user
+from app.services.activity_log_service import get_request_ip, log_activity
 
 
 router = APIRouter(
@@ -82,6 +84,7 @@ def get_categories(
     status_code=status.HTTP_201_CREATED,
 )
 async def create_event(
+    request: Request,
     event_data: str = Form(...),
     event_image: UploadFile | None = File(default=None),
     db: Session = Depends(get_db),
@@ -207,6 +210,17 @@ async def create_event(
 
         db.add(event)
         db.flush()
+
+        log_activity(
+            db,
+            user_id=current_user.user_id,
+            event_id=event.event_id,
+            action="CREATE",
+            entity_type="EVENT",
+            entity_id=event.event_id,
+            description=f"Created event '{event.title}'.",
+            request=request,
+        )
 
         db.add(
             Notification(
@@ -360,6 +374,7 @@ def get_events(
 def update_event_status(
     event_id: int,
     status_data: EventStatusUpdate,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -397,6 +412,16 @@ def update_event_status(
 
     # Update status
     event.status = new_status
+    log_activity(
+        db,
+        user_id=current_user.user_id,
+        event_id=event.event_id,
+        action="UPDATE",
+        entity_type="EVENT",
+        entity_id=event.event_id,
+        description=f"Changed event '{event.title}' status to {new_status}.",
+        request=request,
+    )
 
     db.commit()
     db.refresh(event)
@@ -496,6 +521,7 @@ def get_event_by_id(
     response_model=EventResponse,
 )
 async def update_event(
+    request: Request,
     event_id: int,
     event_data: str = Form(...),
     event_image: UploadFile | None = File(default=None),
@@ -674,6 +700,16 @@ async def update_event(
                     )
                 )
 
+        log_activity(
+            db,
+            user_id=current_user.user_id,
+            event_id=event.event_id,
+            action="UPDATE",
+            entity_type="EVENT",
+            entity_id=event.event_id,
+            description=f"Updated event '{event.title}'.",
+            request=request,
+        )
         db.commit()
         db.refresh(event)
 
@@ -711,7 +747,7 @@ async def update_event(
 )
 def delete_event(
     event_id: int,
-    speaker_id: int,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -736,21 +772,6 @@ def delete_event(
             detail="Event not found or unauthorized.",
         )
 
-    assignment = (
-        db.query(EventSpeaker)
-        .filter(
-            EventSpeaker.event_id == event_id,
-            EventSpeaker.speaker_id == speaker_id,
-        )
-        .first()
-    )
-
-    if assignment is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Speaker is not assigned to this event.",
-        )
-
     if event.banner_url and event.banner_url.startswith("/uploads/"):
         file_path = Path(
             event.banner_url.lstrip("/")
@@ -762,6 +783,16 @@ def delete_event(
             except OSError:
                 pass
 
+    log_activity(
+        db,
+        user_id=current_user.user_id,
+        event_id=event.event_id,
+        action="DELETE",
+        entity_type="EVENT",
+        entity_id=event.event_id,
+        description=f"Deleted event '{event.title}'.",
+        request=request,
+    )
     db.delete(event)
     db.commit()
 

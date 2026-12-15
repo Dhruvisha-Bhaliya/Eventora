@@ -1,6 +1,6 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
@@ -8,6 +8,7 @@ from app.database import get_db
 from app.models.contact_messages import ContactMessage
 from app.models.users import User
 from app.routers.auth import get_current_user
+from app.services.activity_log_service import get_request_ip, log_activity
 
 
 router = APIRouter(prefix="/contact", tags=["Contact"])
@@ -99,6 +100,7 @@ def get_contact_messages(
 def update_contact_message_status(
     contact_message_id: int,
     payload: ContactMessageStatusUpdate,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -120,6 +122,15 @@ def update_contact_message_status(
         )
 
     contact_message.status = payload.status
+    log_activity(
+        db,
+        user_id=current_user.user_id,
+        action="UPDATE",
+        entity_type="CONTACT_MESSAGE",
+        entity_id=contact_message.contact_message_id,
+        description=f"Changed contact message status to {payload.status}.",
+        request=request,
+    )
     db.commit()
     db.refresh(contact_message)
 

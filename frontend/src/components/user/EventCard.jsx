@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import '../../styles/user/MainLayout.css';
@@ -15,12 +16,14 @@ const EventCard = ({
   isRegistered = false,
   isFavourite,
   onFavourite,
+  end_datetime,
 }) => {
 
   const navigate = useNavigate();
+  const [currentTime] = useState(() => Date.now());
 
-  const isEventEnded =
-  endDate && Date.now() >= new Date(endDate).getTime();
+  const eventEndTime = new Date(endDate || end_datetime).getTime();
+  const isEventEnded = Number.isFinite(eventEndTime) && currentTime >= eventEndTime;
 
   const handleRegister = () => {
     navigate(`/events/${id}/register`);
@@ -52,6 +55,7 @@ const EventCard = ({
               categoryColor,
               image,
               price,
+              endDate,
             });
           }}
           aria-label={
@@ -111,13 +115,19 @@ const EventCard = ({
                 : ''
             }`}
             onClick={handleRegister}
-            disabled={isEventEnded}
             >
-            {isEventEnded
-                ? 'Event Ended'
-                : isRegistered
-                ? '✓ Registered'
-                : 'Register Now'}
+            {isEventEnded && isRegistered ? (
+              <>
+                <span className="event-status-registered">✓ Registered</span>
+                <span className="event-status-ended">Event Ended</span>
+              </>
+            ) : isEventEnded ? (
+              'Event Ended'
+            ) : isRegistered ? (
+              '✓ Registered'
+            ) : (
+              'Register Now'
+            )}
         </button>
 
       </div>

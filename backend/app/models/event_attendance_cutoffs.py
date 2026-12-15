@@ -19,3 +19,8 @@ class EventAttendanceCutoff(Base):
         DateTime(timezone=True),
         nullable=False,
     )
+
+    check_in_opens_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )

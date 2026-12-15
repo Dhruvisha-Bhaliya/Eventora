@@ -38,6 +38,7 @@ import WaitlistManagement from './pages/admin/WaitlistManagement';
 import EventAnnouncements from './pages/admin/EventAnnouncements';
 import ContactMessages from './pages/admin/ContactMessages';
 import Feedback from './pages/user/Feedback';
+import ActivityLogs from './pages/admin/ActivityLogs';
 
 function App() {
   return (
@@ -107,6 +108,7 @@ function App() {
         <Route path="attendance" element={<Attendance />} />
         <Route path="notifications" element={<Notifications />} />
         <Route path="reports" element={<Reports />} />
+        <Route path="activity-logs" element={<ActivityLogs />} />
         <Route path="profile" element={<AdminProfile />} />
         <Route path="categories" element={<ManageCategories />} />
         <Route path="events/create" element={<CreateEvent />} />
