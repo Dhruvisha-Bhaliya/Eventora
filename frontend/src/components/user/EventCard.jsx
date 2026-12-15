@@ -7,6 +7,7 @@ const EventCard = ({
   image,
   title,
   date,
+  endDate,
   location,
   category,
   categoryColor,
@@ -17,6 +18,9 @@ const EventCard = ({
 }) => {
 
   const navigate = useNavigate();
+
+  const isEventEnded =
+  endDate && Date.now() >= new Date(endDate).getTime();
 
   const handleRegister = () => {
     navigate(`/events/${id}/register`);
@@ -97,13 +101,23 @@ const EventCard = ({
         )}
 
 
-         <button
-          type="button"
-          className={`register-event-btn${isRegistered ? ' is-registered' : ''}`}
-          disabled={isRegistered}
-          onClick={handleRegister}
-        >
-          {isRegistered ? '✓ Registered' : 'Register Now'}
+        <button
+            type="button"
+            className={`register-event-btn ${
+                isEventEnded
+                ? 'event-ended'
+                : isRegistered
+                ? 'is-registered'
+                : ''
+            }`}
+            onClick={handleRegister}
+            disabled={isEventEnded}
+            >
+            {isEventEnded
+                ? 'Event Ended'
+                : isRegistered
+                ? '✓ Registered'
+                : 'Register Now'}
         </button>
 
       </div>

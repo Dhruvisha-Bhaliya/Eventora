@@ -38,6 +38,7 @@ from app.routers.admin.admin_dashboard import router as admin_dashboard_router
 from app.routers.waitlist import router as waitlist_router
 from app.routers.notifications import router as notifications_router
 from app.routers.announcements import router as announcements_router
+from app.routers import feedback
 
 app = FastAPI()
 
@@ -91,6 +92,7 @@ app.include_router(admin_dashboard_router)
 app.include_router(waitlist_router)
 app.include_router(notifications_router)
 app.include_router(announcements_router)
+app.include_router(feedback.router)
 
 @app.get("/")
 def test_database():

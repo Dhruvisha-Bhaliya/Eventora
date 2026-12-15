@@ -43,6 +43,7 @@ const PaymentCheckout = () => {
   const [registration, setRegistration] = useState(null);
   const [eventDetails, setEventDetails] = useState(null);
   const [showTicketModal, setShowTicketModal] = useState(false);
+  const [currentTime, setCurrentTime] = useState(Date.now());
 
   // Form inputs
   const [upiId, setUpiId] = useState("");
@@ -63,6 +64,14 @@ const PaymentCheckout = () => {
     }
     loadCheckoutData();
   }, [registrationId, navigate]);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+        setCurrentTime(Date.now());
+    }, 10000);
+
+    return () => clearInterval(timer);
+  }, []);
 
   const loadCheckoutData = async () => {
     try {
@@ -192,6 +201,19 @@ const PaymentCheckout = () => {
   const eventStart =
     eventDetails?.event?.start_datetime || registration?.start_datetime;
 
+    // Check whether registration or payment is closed
+  const registrationDeadline =
+  eventDetails?.event?.registration_deadline;
+
+    const eventEndDate =
+    eventDetails?.event?.end_datetime;
+
+    const registrationClosed =
+    (registrationDeadline &&
+        currentTime >= new Date(registrationDeadline).getTime()) ||
+    (eventEndDate &&
+        currentTime >= new Date(eventEndDate).getTime());
+        
   const venueName =
     eventDetails?.event?.venue_name ||
     registration?.venue_name ||
@@ -207,273 +229,327 @@ const PaymentCheckout = () => {
       <div className="ev-checkout-page">
         <div className="ev-checkout-container">
           
-          {/* STEP 1: REVIEW BOOKING & SUMMARY */}
-          {step === 1 && (
-            <div className="ev-checkout-card">
-              <button className="ev-back-btn" onClick={() => navigate(-1)}>
-                <ArrowLeft size={16} /> Back to Event
-              </button>
-              <h2>Order Summary</h2>
-              <p className="ev-subtitle">Review your booking details before proceeding.</p>
-              
-              <div className="ev-summary-box">
-                <div className="ev-summary-event">
-                  <h3>{eventTitle}</h3>
-                  <p><CalendarDays size={14} /> {formatDate(eventStart)} • {formatTime(eventStart)}</p>
-                  <p><MapPin size={14} /> {venueName}</p>
-                </div>
+          {registrationClosed && step !== 6 ? (
 
-                <div className="ev-attendee-info">
-                  <h4>Registration Details</h4>
-                  <p><strong>Attendee:</strong> {profile?.full_name || "Loading..."}</p>
-                  <p><strong>Email:</strong> {profile?.email || "—"}</p>
-                </div>
-
-                <div className="ev-price-breakdown">
-                  {eventBaseAmount !== undefined ? (
-                    <>
-                      {Number(eventBaseAmount) > 0 && (
-                        <div className="ev-price-row">
-                          <span>Event admission</span>
-                          <span>{formatMoney(eventBaseAmount, currency)}</span>
-                        </div>
-                      )}
-                      {selectedSessions.map((session) => (
-                        <div className="ev-price-row" key={session.session_id}>
-                          <span>{session.session_name}</span>
-                          <span>{formatMoney(session.price, currency)}</span>
-                        </div>
-                      ))}
-                    </>
-                  ) : (
-                    <div className="ev-price-row">
-                      <span>General Admission × 1</span>
-                      <span>{formatMoney(totalAmount, currency)}</span>
-                    </div>
-                  )}
-                  <div className="ev-price-row">
-                    <span>Platform Fee</span>
-                    <span>{formatMoney(0, currency)}</span>
-                  </div>
-                  <div className="ev-price-row ev-total-row">
-                    <span>Total Amount</span>
-                    <span className="ev-highlight-price">{formatMoney(totalAmount, currency)}</span>
-                  </div>
-                </div>
-
-                <div className="ev-secure-badge">
-                  <ShieldCheck size={18} />
-                  <div>
-                    <strong>Secure Checkout</strong>
-                    <p>Encrypted transactions. Your card details are never stored.</p>
-                  </div>
-                </div>
-              </div>
-
-              {error && <p className="ev-error-msg"><AlertCircle size={14} /> {error}</p>}
-
-              <button className="ev-primary-btn" onClick={handleInitiate} disabled={loading}>
-                {loading ? <LoaderCircle className="ev-spin" size={18} /> : "Proceed to Payment"}
-              </button>
-            </div>
-          )}
-
-          {/* STEP 2: CHOOSE PAYMENT METHOD */}
-          {step === 2 && (
-            <div className="ev-checkout-card">
-              <button className="ev-back-btn" onClick={() => setStep(1)}>
-                <ArrowLeft size={16} /> Back
-              </button>
-              <h2>Payment Method</h2>
-              <p className="ev-subtitle">Select your preferred payment gateway option.</p>
-
-              <div className="ev-method-options">
-                <label className={`ev-method-tile ${paymentMethod === "UPI" ? "active" : ""}`}>
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value="UPI"
-                    checked={paymentMethod === "UPI"}
-                    onChange={() => setPaymentMethod("UPI")}
-                  />
-                  <div className="ev-method-content">
-                    <span className="ev-method-title">UPI / QR Transfer</span>
-                    <p>Google Pay, PhonePe, Paytm, BHIM</p>
-                  </div>
-                  <span className="ev-badge-upi">UPI</span>
-                </label>
-
-                <label className={`ev-method-tile ${paymentMethod === "CARD" ? "active" : ""}`}>
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value="CARD"
-                    checked={paymentMethod === "CARD"}
-                    onChange={() => setPaymentMethod("CARD")}
-                  />
-                  <div className="ev-method-content">
-                    <span className="ev-method-title">Credit / Debit Card</span>
-                    <p>Visa, Mastercard, RuPay & international cards</p>
-                  </div>
-                  <span className="ev-badge-card">CARD</span>
-                </label>
-              </div>
-
-              <div className="ev-total-footer">
-                <span>Amount Payable</span>
-                <strong>{formatMoney(totalAmount, currency)}</strong>
-              </div>
-
-              <button className="ev-primary-btn" onClick={() => setStep(3)}>
-                Continue to Payment
-              </button>
-            </div>
-          )}
-
-          {/* STEP 3: PAYMENT INPUT FORMS */}
-          {step === 3 && (
-            <div className="ev-checkout-card">
-              <button className="ev-back-btn" onClick={() => setStep(2)}>
-                <ArrowLeft size={16} /> Back
-              </button>
-
-              {paymentMethod === "UPI" ? (
-                <>
-                  <h2>UPI Verification</h2>
-                  <p className="ev-subtitle">Provide your virtual payment address (VPA).</p>
-                  
-                  <div className="ev-form-group">
-                    <label>UPI ID</label>
-                    <input
-                      type="text"
-                      placeholder="username@okhdfcbank"
-                      value={upiId}
-                      onChange={(e) => setUpiId(e.target.value)}
-                    />
-                    <small>Ensure your banking app notification is enabled.</small>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <h2>Card Details</h2>
-                  <p className="ev-subtitle">Enter your credit or debit card info.</p>
-
-                  <div className="ev-form-group">
-                    <label>Card Number</label>
-                    <input
-                      type="text"
-                      placeholder="4111 2222 3333 4444"
-                      value={cardDetails.number}
-                      onChange={(e) => setCardDetails({...cardDetails, number: e.target.value})}
-                    />
-                  </div>
-
-                  <div className="ev-form-row">
-                    <div className="ev-form-group">
-                      <label>Expiry (MM/YY)</label>
-                      <input
-                        type="text"
-                        placeholder="12/28"
-                        value={cardDetails.expiry}
-                        onChange={(e) => setCardDetails({...cardDetails, expiry: e.target.value})}
-                      />
-                    </div>
-                    <div className="ev-form-group">
-                      <label>CVV Code</label>
-                      <input
-                        type="password"
-                        maxLength={4}
-                        placeholder="123"
-                        value={cardDetails.cvv}
-                        onChange={(e) => setCardDetails({...cardDetails, cvv: e.target.value})}
-                      />
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {error && <p className="ev-error-msg"><AlertCircle size={14} /> {error}</p>}
-
-              <div className="ev-total-footer">
-                <span>Total Charge</span>
-                <strong>{formatMoney(totalAmount, currency)}</strong>
-              </div>
-
-              <button className="ev-primary-btn" onClick={handleProcessPayment}>
-                Pay {formatMoney(totalAmount, currency)} Securely
-              </button>
-            </div>
-          )}
-
-          {/* STEP 5: PROCESSING SCREEN */}
-          {step === 5 && (
             <div className="ev-checkout-card ev-center-screen">
-              <LoaderCircle className="ev-spin ev-large-spinner" size={60} />
-              <h2>Processing Payment</h2>
-              <p>Authenticating transaction & generating your secure entry ticket...</p>
-              <div className="ev-stepper-dots">
-                <span className="active">Authorized</span> → <span className="active">Secured</span> → <span className="active">Ticket Issued</span>
-              </div>
-            </div>
-          )}
 
-          {/* STEP 6: PAYMENT SUCCESS & TICKET SUMMARY */}
-          {step === 6 && (
-            <div className="ev-checkout-card ev-success-screen">
-              <div className="ev-success-icon-badge">
-                <CheckCircle2 size={36} />
-              </div>
-              <h2>Payment Successful!</h2>
-              <p className="ev-subtitle">Your seat is locked in and your digital ticket is ready.</p>
+                <AlertCircle
+                size={55}
+                color="#dc3545"
+                />
 
-              <div className="ev-receipt-summary">
-                <div className="ev-receipt-row">
-                  <span>Reference ID</span>
-                  <strong>{paymentDetails?.payment_reference || "EVP-REF9841X"}</strong>
-                </div>
-                <div className="ev-receipt-row">
-                  <span>Method Used</span>
-                  <strong>{paymentMethod}</strong>
-                </div>
-                <div className="ev-receipt-row">
-                  <span>Amount Paid</span>
-                  <strong>{formatMoney(totalAmount, currency)}</strong>
-                </div>
-                <div className="ev-receipt-row">
-                  <span>Status</span>
-                  <span className="ev-badge-success">CONFIRMED</span>
-                </div>
-              </div>
+                <h2>Registration Closed</h2>
 
-              {ticketData && (
-                <div className="ev-ticket-preview-box">
-                  <div className="ev-ticket-preview-header">
-                    <Ticket size={16} />
-                    <span>{ticketData.ticket_number}</span>
-                  </div>
-                  <div className="ev-qr-wrapper">
-                    <QRCodeCanvas
-                      value={`EVENTORA:TICKET:${ticketData.qr_token}`}
-                      size={140}
-                      level="M"
-                      includeMargin={false}
-                    />
-                  </div>
-                  <p className="ev-qr-hint">Scan at event gates</p>
-                </div>
-              )}
+                <p>
+                The registration deadline has passed or this event has ended.
+                </p>
 
-              <div className="ev-success-actions">
-                <button className="ev-secondary-btn" onClick={() => setShowTicketModal(true)}>
-                  <Eye size={16} /> Show Full Ticket
+                <p>
+                You can no longer make a payment for this event.
+                </p>
+
+                <button
+                className="ev-primary-btn"
+                onClick={() => navigate("/my-registration")}
+                >
+                Back to My Registrations
                 </button>
-                <button className="ev-primary-btn" onClick={() => navigate("/my-registration")}>
-                  View My Registrations
-                </button>
-              </div>
-            </div>
-          )}
 
+            </div>
+
+            ) : (
+
+            <>
+                {step === 1 && (
+                    <div className="ev-checkout-card">
+                    <button className="ev-back-btn" onClick={() => navigate(-1)}>
+                        <ArrowLeft size={16} /> Back to Event
+                    </button>
+                    <h2>Order Summary</h2>
+                    <p className="ev-subtitle">Review your booking details before proceeding.</p>
+                    
+                    <div className="ev-summary-box">
+                        <div className="ev-summary-event">
+                        <h3>{eventTitle}</h3>
+                        <p><CalendarDays size={14} /> {formatDate(eventStart)} • {formatTime(eventStart)}</p>
+                        <p><MapPin size={14} /> {venueName}</p>
+                        </div>
+
+                        <div className="ev-attendee-info">
+                        <h4>Registration Details</h4>
+                        <p><strong>Attendee:</strong> {profile?.full_name || "Loading..."}</p>
+                        <p><strong>Email:</strong> {profile?.email || "—"}</p>
+                        </div>
+
+                        <div className="ev-price-breakdown">
+                        {eventBaseAmount !== undefined ? (
+                            <>
+                            {Number(eventBaseAmount) > 0 && (
+                                <div className="ev-price-row">
+                                <span>Event admission</span>
+                                <span>{formatMoney(eventBaseAmount, currency)}</span>
+                                </div>
+                            )}
+                            {selectedSessions.map((session) => (
+                                <div className="ev-price-row" key={session.session_id}>
+                                <span>{session.session_name}</span>
+                                <span>{formatMoney(session.price, currency)}</span>
+                                </div>
+                            ))}
+                            </>
+                        ) : (
+                            <div className="ev-price-row">
+                            <span>General Admission × 1</span>
+                            <span>{formatMoney(totalAmount, currency)}</span>
+                            </div>
+                        )}
+                        <div className="ev-price-row">
+                            <span>Platform Fee</span>
+                            <span>{formatMoney(0, currency)}</span>
+                        </div>
+                        <div className="ev-price-row ev-total-row">
+                            <span>Total Amount</span>
+                            <span className="ev-highlight-price">{formatMoney(totalAmount, currency)}</span>
+                        </div>
+                        </div>
+
+                        <div className="ev-secure-badge">
+                        <ShieldCheck size={18} />
+                        <div>
+                            <strong>Secure Checkout</strong>
+                            <p>Encrypted transactions. Your card details are never stored.</p>
+                        </div>
+                        </div>
+                    </div>
+
+                    {error && (
+                            <p className="ev-error-msg">
+                                <AlertCircle size={14} /> {error}
+                            </p>
+                            )}
+
+                            {registrationClosed && (
+                            <p className="ev-error-msg">
+                                <AlertCircle size={14} />
+                                Registration deadline has passed or the event has ended.
+                                Payment is closed.
+                            </p>
+                        )}
+
+                        <button
+                        className="ev-primary-btn"
+                        onClick={handleInitiate}
+                        disabled={loading || registrationClosed}
+                        >
+                            {registrationClosed
+                                ? "Registration Closed"
+                                : loading
+                                ? <LoaderCircle className="ev-spin" size={18} />
+                                : "Proceed to Payment"}
+                        </button>
+                    </div>
+                )}
+
+                {/* STEP 2: CHOOSE PAYMENT METHOD */}
+                {step === 2 && (
+                    <div className="ev-checkout-card">
+                    <button className="ev-back-btn" onClick={() => setStep(1)}>
+                        <ArrowLeft size={16} /> Back
+                    </button>
+                    <h2>Payment Method</h2>
+                    <p className="ev-subtitle">Select your preferred payment gateway option.</p>
+
+                    <div className="ev-method-options">
+                        <label className={`ev-method-tile ${paymentMethod === "UPI" ? "active" : ""}`}>
+                        <input
+                            type="radio"
+                            name="paymentMethod"
+                            value="UPI"
+                            checked={paymentMethod === "UPI"}
+                            onChange={() => setPaymentMethod("UPI")}
+                        />
+                        <div className="ev-method-content">
+                            <span className="ev-method-title">UPI / QR Transfer</span>
+                            <p>Google Pay, PhonePe, Paytm, BHIM</p>
+                        </div>
+                        <span className="ev-badge-upi">UPI</span>
+                        </label>
+
+                        <label className={`ev-method-tile ${paymentMethod === "CARD" ? "active" : ""}`}>
+                        <input
+                            type="radio"
+                            name="paymentMethod"
+                            value="CARD"
+                            checked={paymentMethod === "CARD"}
+                            onChange={() => setPaymentMethod("CARD")}
+                        />
+                        <div className="ev-method-content">
+                            <span className="ev-method-title">Credit / Debit Card</span>
+                            <p>Visa, Mastercard, RuPay & international cards</p>
+                        </div>
+                        <span className="ev-badge-card">CARD</span>
+                        </label>
+                    </div>
+
+                    <div className="ev-total-footer">
+                        <span>Amount Payable</span>
+                        <strong>{formatMoney(totalAmount, currency)}</strong>
+                    </div>
+
+                    <button className="ev-primary-btn" onClick={() => setStep(3)}>
+                        Continue to Payment
+                    </button>
+                    </div>
+                )}
+
+                {/* STEP 3: PAYMENT INPUT FORMS */}
+                {step === 3 && (
+                    <div className="ev-checkout-card">
+                    <button className="ev-back-btn" onClick={() => setStep(2)}>
+                        <ArrowLeft size={16} /> Back
+                    </button>
+
+                    {paymentMethod === "UPI" ? (
+                        <>
+                        <h2>UPI Verification</h2>
+                        <p className="ev-subtitle">Provide your virtual payment address (VPA).</p>
+                        
+                        <div className="ev-form-group">
+                            <label>UPI ID</label>
+                            <input
+                            type="text"
+                            placeholder="username@okhdfcbank"
+                            value={upiId}
+                            onChange={(e) => setUpiId(e.target.value)}
+                            />
+                            <small>Ensure your banking app notification is enabled.</small>
+                        </div>
+                        </>
+                    ) : (
+                        <>
+                        <h2>Card Details</h2>
+                        <p className="ev-subtitle">Enter your credit or debit card info.</p>
+
+                        <div className="ev-form-group">
+                            <label>Card Number</label>
+                            <input
+                            type="text"
+                            placeholder="4111 2222 3333 4444"
+                            value={cardDetails.number}
+                            onChange={(e) => setCardDetails({...cardDetails, number: e.target.value})}
+                            />
+                        </div>
+
+                        <div className="ev-form-row">
+                            <div className="ev-form-group">
+                            <label>Expiry (MM/YY)</label>
+                            <input
+                                type="text"
+                                placeholder="12/28"
+                                value={cardDetails.expiry}
+                                onChange={(e) => setCardDetails({...cardDetails, expiry: e.target.value})}
+                            />
+                            </div>
+                            <div className="ev-form-group">
+                            <label>CVV Code</label>
+                            <input
+                                type="password"
+                                maxLength={4}
+                                placeholder="123"
+                                value={cardDetails.cvv}
+                                onChange={(e) => setCardDetails({...cardDetails, cvv: e.target.value})}
+                            />
+                            </div>
+                        </div>
+                        </>
+                    )}
+
+                    {error && <p className="ev-error-msg"><AlertCircle size={14} /> {error}</p>}
+
+                    <div className="ev-total-footer">
+                        <span>Total Charge</span>
+                        <strong>{formatMoney(totalAmount, currency)}</strong>
+                    </div>
+
+                    <button className="ev-primary-btn" onClick={handleProcessPayment}>
+                        Pay {formatMoney(totalAmount, currency)} Securely
+                    </button>
+                    </div>
+                )}
+
+                {/* STEP 5: PROCESSING SCREEN */}
+                {step === 5 && (
+                    <div className="ev-checkout-card ev-center-screen">
+                    <LoaderCircle className="ev-spin ev-large-spinner" size={60} />
+                    <h2>Processing Payment</h2>
+                    <p>Authenticating transaction & generating your secure entry ticket...</p>
+                    <div className="ev-stepper-dots">
+                        <span className="active">Authorized</span> → <span className="active">Secured</span> → <span className="active">Ticket Issued</span>
+                    </div>
+                    </div>
+                )}
+
+                {/* STEP 6: PAYMENT SUCCESS & TICKET SUMMARY */}
+                {step === 6 && (
+                    <div className="ev-checkout-card ev-success-screen">
+                    <div className="ev-success-icon-badge">
+                        <CheckCircle2 size={36} />
+                    </div>
+                    <h2>Payment Successful!</h2>
+                    <p className="ev-subtitle">Your seat is locked in and your digital ticket is ready.</p>
+
+                    <div className="ev-receipt-summary">
+                        <div className="ev-receipt-row">
+                        <span>Reference ID</span>
+                        <strong>{paymentDetails?.payment_reference || "EVP-REF9841X"}</strong>
+                        </div>
+                        <div className="ev-receipt-row">
+                        <span>Method Used</span>
+                        <strong>{paymentMethod}</strong>
+                        </div>
+                        <div className="ev-receipt-row">
+                        <span>Amount Paid</span>
+                        <strong>{formatMoney(totalAmount, currency)}</strong>
+                        </div>
+                        <div className="ev-receipt-row">
+                        <span>Status</span>
+                        <span className="ev-badge-success">CONFIRMED</span>
+                        </div>
+                    </div>
+
+                    {ticketData && (
+                        <div className="ev-ticket-preview-box">
+                        <div className="ev-ticket-preview-header">
+                            <Ticket size={16} />
+                            <span>{ticketData.ticket_number}</span>
+                        </div>
+                        <div className="ev-qr-wrapper">
+                            <QRCodeCanvas
+                            value={`EVENTORA:TICKET:${ticketData.qr_token}`}
+                            size={140}
+                            level="M"
+                            includeMargin={false}
+                            />
+                        </div>
+                        <p className="ev-qr-hint">Scan at event gates</p>
+                        </div>
+                    )}
+
+                    <div className="ev-success-actions">
+                        <button className="ev-secondary-btn" onClick={() => setShowTicketModal(true)}>
+                        <Eye size={16} /> Show Full Ticket
+                        </button>
+                        <button className="ev-primary-btn" onClick={() => navigate("/my-registration")}>
+                        View My Registrations
+                        </button>
+                    </div>
+                    </div>
+                )}
+
+            </>
+
+            )}
+          
         </div>
       </div>
 

@@ -167,6 +167,13 @@ const Header = () => {
                         🎟️ My Registrations
                     </Link>
 
+                    <Link
+                        to="/feedback"
+                        onClick={() => setShowProfileMenu(false)}
+                    >
+                        ⭐ Feedback
+                    </Link>
+
                     <button onClick={handleLogout}>
                         🚪 Logout
                     </button>

@@ -35,6 +35,7 @@ import Favourite from './pages/user/Favourite';
 import CreateEvent from './pages/admin/CreateEvent';
 import WaitlistManagement from './pages/admin/WaitlistManagement';
 import EventAnnouncements from './pages/admin/EventAnnouncements';
+import Feedback from './pages/user/Feedback';
 
 function App() {
   return (
@@ -89,6 +90,7 @@ function App() {
         <Route path="/terms-of-service" element={<TermsOfService />} />
         <Route path="/cookie-policy" element={<CookiePolicy />} />
         <Route path="/favourite" element={<Favourite/>}/>
+        <Route path="/feedback" element={<Feedback/>}/>
 
       {/* Admin Roles */}
       <Route path="/admin" element={<AdminLayout />}>

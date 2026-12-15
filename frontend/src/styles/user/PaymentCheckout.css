@@ -1531,3 +1531,24 @@
     print-color-adjust: exact !important;
   }
 }
+
+.ev-center-screen {
+  text-align: center;
+  padding: 40px 25px;
+}
+
+.ev-center-screen h2 {
+  color: #dc3545;
+  margin: 18px 0 10px;
+}
+
+.ev-center-screen p {
+  color: #64748b;
+  font-size: 15px;
+  line-height: 1.6;
+  margin-bottom: 8px;
+}
+
+.ev-center-screen .ev-primary-btn {
+  margin-top: 20px;
+}

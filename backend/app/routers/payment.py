@@ -16,10 +16,14 @@ from app.models.tickets import Ticket
 from app.routers.auth import get_current_user
 from app.schemas.payment import PaymentInitiate, MockPaymentComplete
 from app.services.payment_service import confirm_mock_payment
-from app.services.event_session_storage import get_registration_sessions
+from app.services.event_session_storage import (
+    get_registration_sessions,
+    save_registration_sessions,
+)
 from app.models.refunds import Refund
 from app.models.notifications import Notification
 from app.services.waitlist_service import promote_waitlist_if_seat_available
+from app.services.event_deadline import check_registration_open
 
 
 router = APIRouter(prefix="/payments", tags=["Eventora Payments"])
@@ -179,6 +183,13 @@ def initiate_payment(
             raise HTTPException(
                 status_code=400,
                 detail="Event is not available for payment",
+            )
+
+        # Check registration deadline and event end date.
+        if not check_registration_open(event):
+            raise HTTPException(
+                status_code=400,
+                detail="Registration deadline has passed. Payment is closed for this event.",
             )
 
         if not event.is_paid and registration.total_amount <= Decimal("0.00"):
@@ -360,6 +371,19 @@ def complete_mock_payment(
             raise HTTPException(
                 status_code=400,
                 detail="This payment attempt is already closed",
+            )
+
+        # Get the event related to this registration.
+        event = (
+            db.query(Event)
+            .filter(Event.event_id == registration.event_id)
+            .first()
+        )
+
+        if not event or not check_registration_open(event):
+            raise HTTPException(
+                status_code=400,
+                detail="Registration deadline has passed. Payment is closed for this event.",
             )
 
         if payload.outcome == "FAILED":

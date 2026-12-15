@@ -1887,3 +1887,84 @@ export const getAdminParticipants = async () => {
 
   return data;
 };
+
+
+// ============================================================
+// EVENT FEEDBACK
+// ============================================================
+
+// Submit feedback
+export const submitEventFeedback = async (feedbackData) => {
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error("Please login first.");
+  }
+
+  const response = await fetch(`${API_BASE_URL}/feedback/`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      event_id: feedbackData.event_id,
+      rating: feedbackData.rating,
+      review: feedbackData.review,
+    }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail || "Failed to submit feedback.");
+  }
+
+  return data;
+};
+
+// Get feedback submitted by logged-in user
+export const getMyFeedback = async () => {
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error("Please login first.");
+  }
+
+  const response = await fetch(`${API_BASE_URL}/feedback/my`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail || "Failed to fetch feedback.");
+  }
+
+  return data;
+};
+
+// Get feedback for organizer's events
+export const getAdminFeedback = async () => {
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error("Please login first.");
+  }
+
+  const response = await fetch(`${API_BASE_URL}/feedback/admin`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail || "Failed to fetch event feedback.");
+  }
+
+  return data;
+};

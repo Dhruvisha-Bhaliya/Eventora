@@ -1972,3 +1972,33 @@
   border-color: #cee2d8;
   color: #085e4f;
 }
+
+.registration-deadline-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 20px;
+  margin: 20px 0;
+  background: #fff1f0;
+  border: 1px solid #f5b7b1;
+  border-left: 4px solid #dc3545;
+  border-radius: 10px;
+  color: #842029;
+}
+
+.registration-deadline-warning svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.registration-deadline-warning strong {
+  display: block;
+  font-size: 15px;
+  margin-bottom: 5px;
+}
+
+.registration-deadline-warning p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
