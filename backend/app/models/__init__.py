@@ -6,6 +6,7 @@ from app.models.feedback import Feedback
 from app.models.event_announcements import EventAnnouncement
 from app.models.categories import Category
 from app.models.activity_logs import ActivityLog
+from app.models.contact_messages import ContactMessage
 from app.models.event_custom_fields import EventCustomField
 from app.models.event_images import EventImage
 from app.models.notifications import Notification

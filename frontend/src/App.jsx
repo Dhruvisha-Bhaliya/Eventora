@@ -18,6 +18,7 @@ import Reports from './pages/admin/Reports';
 import AdminProfile from './pages/admin/Profile';
 import ManageCategories from './pages/admin/ManageCategories';
 import Contact from './pages/user/Contact';
+import ContactStatus from './pages/user/ContactStatus';
 import EventSessions from './pages/admin/EventSessions/EventSessions';
 import EventCustomFields from './pages/admin/EventCustomFields';
 import AttendeeAttendanceScanner from './pages/user/AttendeeAttendanceScanner';
@@ -35,6 +36,7 @@ import Favourite from './pages/user/Favourite';
 import CreateEvent from './pages/admin/CreateEvent';
 import WaitlistManagement from './pages/admin/WaitlistManagement';
 import EventAnnouncements from './pages/admin/EventAnnouncements';
+import ContactMessages from './pages/admin/ContactMessages';
 import Feedback from './pages/user/Feedback';
 
 function App() {
@@ -51,6 +53,7 @@ function App() {
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/profile" element={<ProfilePage />} />
       <Route path="/contact" element={<Contact />} />
+      <Route path="/contact/status" element={<ContactStatus />} />
       <Route path="*" element={<HomePage />} />
       <Route path="/interests" element={<InterestsPage />} />
       <Route path="/recommended" element={<RecommendedPage />} />
@@ -99,6 +102,7 @@ function App() {
         <Route path="events" element={<ManageEvents />} />
         <Route path="participants" element={<Participants/>}/>
         <Route path="waitlist" element={<WaitlistManagement />} />
+        <Route path="contact-messages" element={<ContactMessages />} />
         <Route path="announcements" element={<EventAnnouncements />} />
         <Route path="attendance" element={<Attendance />} />
         <Route path="notifications" element={<Notifications />} />

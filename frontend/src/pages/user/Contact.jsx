@@ -1,5 +1,8 @@
 import React, { useState } from "react";
+import { Link } from "react-router-dom";
 import MainLayout from "../../layouts/user/MainLayout";
+import Toast from "../../components/user/Toast";
+import { submitContactMessage } from "../../services/api";
 import "../../styles/user/Contact.css";
 
 
@@ -10,6 +13,9 @@ const Contact = () => {
         subject: "",
         message: ""
     });
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [toast, setToast] = useState(null);
+    const [referenceId, setReferenceId] = useState(null);
 
     const handleChange = (e) => {
         setFormData({
@@ -18,21 +24,43 @@ const Contact = () => {
         });
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
+        setIsSubmitting(true);
 
-        alert("Thank you for contacting Eventora!");
+        try {
+            const response = await submitContactMessage(formData);
 
-        setFormData({
-            name: "",
-            email: "",
-            subject: "",
-            message: ""
-        });
+            setToast({
+                type: "success",
+                message: response.message
+            });
+            setReferenceId(response.contact_message_id);
+            setFormData({
+                name: "",
+                email: "",
+                subject: "",
+                message: ""
+            });
+        } catch (error) {
+            setToast({
+                type: "error",
+                message: error.message || "Unable to send your message."
+            });
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     return (
         <MainLayout>
+            {toast && (
+                <Toast
+                    message={toast.message}
+                    type={toast.type}
+                    onClose={() => setToast(null)}
+                />
+            )}
 
             <div className="contact-page">
 
@@ -101,6 +129,8 @@ const Contact = () => {
                                     value={formData.name}
                                     onChange={handleChange}
                                     placeholder="Enter your name"
+                                    minLength="2"
+                                    maxLength="100"
                                     required
                                 />
                             </div>
@@ -133,6 +163,8 @@ const Contact = () => {
                                     value={formData.subject}
                                     onChange={handleChange}
                                     placeholder="Enter subject"
+                                    minLength="3"
+                                    maxLength="200"
                                     required
                                 />
                             </div>
@@ -149,6 +181,8 @@ const Contact = () => {
                                     onChange={handleChange}
                                     placeholder="Write your message..."
                                     rows="5"
+                                    minLength="10"
+                                    maxLength="5000"
                                     required
                                 ></textarea>
                             </div>
@@ -156,11 +190,27 @@ const Contact = () => {
                             <button
                                 type="submit"
                                 className="contact-submit"
+                                disabled={isSubmitting}
                             >
-                                Send Message
+                                {isSubmitting ? "Sending..." : "Send Message"}
                             </button>
 
                         </form>
+
+                        <div className="contact-status-access">
+                            <div>
+                                <strong>Already submitted a message?</strong>
+                                <p>Use your reference ID and email to check its latest status.</p>
+                            </div>
+                            <Link to="/contact/status">Check status</Link>
+                        </div>
+
+                        {referenceId && (
+                            <div className="contact-reference" role="status">
+                                <strong>Your reference ID: #{referenceId}</strong>
+                                <p>Save this ID and use it to check your message status.</p>
+                            </div>
+                        )}
 
                     </div>
 

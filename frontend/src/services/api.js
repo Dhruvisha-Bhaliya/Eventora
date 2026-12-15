@@ -1968,3 +1968,82 @@ export const getAdminFeedback = async () => {
 
   return data;
 };
+
+// Submit a contact-us message
+export const submitContactMessage = async (contactData) => {
+  const response = await fetch(`${API_BASE_URL}/contact/`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(contactData),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to send your message.');
+  }
+
+  return data;
+};
+
+export const getAdminContactMessages = async () => {
+  const token = getAuthToken();
+  if (!token) throw new Error('You are not logged in.');
+
+  const response = await fetch(`${API_BASE_URL}/contact/admin`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to load contact messages.');
+  }
+
+  return data;
+};
+
+export const updateAdminContactStatus = async (messageId, status) => {
+  const token = getAuthToken();
+  if (!token) throw new Error('You are not logged in.');
+
+  const response = await fetch(
+    `${API_BASE_URL}/contact/admin/${messageId}/status`,
+    {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ status }),
+    }
+  );
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to update contact status.');
+  }
+
+  return data;
+};
+
+export const lookupContactStatus = async (contactMessageId, email) => {
+  const response = await fetch(`${API_BASE_URL}/contact/status`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      contact_message_id: Number(contactMessageId),
+      email,
+    }),
+  });
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to check contact status.');
+  }
+
+  return data;
+};
