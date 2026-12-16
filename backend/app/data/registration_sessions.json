@@ -135,5 +135,12 @@
     "base_event_amount": "499.00",
     "session_total": "0.00",
     "total_amount": "499.00"
+  },
+  "12": {
+    "event_id": 8,
+    "sessions": [],
+    "base_event_amount": "799.00",
+    "session_total": "0.00",
+    "total_amount": "799.00"
   }
 }

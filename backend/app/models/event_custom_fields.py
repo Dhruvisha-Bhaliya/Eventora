@@ -3,6 +3,7 @@ from datetime import datetime
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Integer,
@@ -84,4 +85,13 @@ class EventCustomField(Base):
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "field_type IN "
+            "('TEXT', 'NUMBER', 'SELECT', 'TEXTAREA', 'DATE', "
+            "'EMAIL', 'PHONE', 'CHECKBOX', 'RADIO')",
+            name="chk_custom_fields_type",
+        ),
     )
