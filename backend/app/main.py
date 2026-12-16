@@ -73,6 +73,31 @@ with engine.begin() as connection:
         ALTER TABLE event_attendance_cutoffs
         ADD COLUMN IF NOT EXISTS check_in_opens_at TIMESTAMPTZ
     """))
+    connection.execute(text("""
+        DO $$
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1
+                FROM pg_constraint
+                WHERE conrelid = 'event_custom_fields'::regclass
+                  AND conname = 'chk_custom_fields_type'
+                  AND pg_get_constraintdef(oid) LIKE '%TEXTAREA%'
+            ) THEN
+                ALTER TABLE event_custom_fields
+                DROP CONSTRAINT IF EXISTS chk_custom_fields_type;
+
+                ALTER TABLE event_custom_fields
+                ADD CONSTRAINT chk_custom_fields_type
+                CHECK (
+                    field_type IN (
+                        'TEXT', 'NUMBER', 'SELECT', 'TEXTAREA', 'DATE',
+                        'EMAIL', 'PHONE', 'CHECKBOX', 'RADIO'
+                    )
+                );
+            END IF;
+        END
+        $$;
+    """))
 
 app.mount(
     "/uploads",
