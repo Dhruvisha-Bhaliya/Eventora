@@ -35,6 +35,8 @@ const attendeeItems = [
   { name: 'Participants', path: '/admin/participants', icon: Users },
   { name: 'Attendance', path: '/admin/attendance', icon: ClipboardCheck },
   { name: 'Waitlist', path: '/admin/waitlist', icon: ListOrdered },
+  { name: 'Feedback', path: '/admin/feedback', icon: MessageSquareText  },
+  { name: 'Support Request', path: '/admin/support', icon: MessageSquareText  },
   {
     name: 'Contact Messages',
     path: '/admin/contact-messages',

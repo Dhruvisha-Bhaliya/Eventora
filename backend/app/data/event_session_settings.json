@@ -14,5 +14,14 @@
       "capacity": null,
       "registration_open": true
     }
+  },
+  "13": {
+    "8": {
+      "venue_name": "Main Auditorium",
+      "price": "0.00",
+      "is_optional": false,
+      "capacity": 4,
+      "registration_open": true
+    }
   }
 }

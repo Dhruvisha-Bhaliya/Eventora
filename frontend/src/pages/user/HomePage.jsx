@@ -28,7 +28,7 @@ const HomePage = () => {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  
+  const [searchText, setSearchText] = useState('');
 
   useEffect(() => {
     const fetchFeaturedEvents = async () => {
@@ -216,6 +216,21 @@ const HomePage = () => {
             return updated;
         });
     };
+
+    // Search featured events
+const filteredFeaturedEvents = featuredEvents.filter((event) => {
+    const query = searchText.toLowerCase().trim();
+
+    if (!query) {
+        return true;
+    }
+
+    return (
+        event.title?.toLowerCase().includes(query) ||
+        event.location?.toLowerCase().includes(query) ||
+        event.category?.toLowerCase().includes(query)
+    );
+});
   return (
     <MainLayout
       activePage="home"
@@ -245,28 +260,25 @@ const HomePage = () => {
       and create unforgettable experiences — all in one place.
     </p>
 
-    <div className="hero-search-box">
-      <span className="hero-search-icon">⌕</span>
+   <div className="hero-search-box">
+    <span className="hero-search-icon">⌕</span>
 
-      <input
+    <input
         type="text"
         placeholder="Search events, venues, or categories..."
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            navigate('/events');
-          }
-        }}
-      />
+        value={searchText}
+        onChange={(e) => setSearchText(e.target.value)}
+    />
 
-      <button
-        type="button"
-        className="search-submit-btn"
-        onClick={() => navigate('/events')}
-      >
-        Search
-        <span>→</span>
-      </button>
-    </div>
+    {searchText && (
+        <button
+            type="button"
+            onClick={() => setSearchText('')}
+        >
+            ✕
+        </button>
+    )}
+</div>
   </div>
 </section>
 
@@ -327,21 +339,28 @@ const HomePage = () => {
           </p>
         )}
 
-        {/* Events */}
-        {!loading && !error && featuredEvents.length > 0 && (
-          <div className="events-grid">
-            {featuredEvents.map((event) => (
-              <EventCard
+        {/* Filtered Events */}
+{!loading && !error && filteredFeaturedEvents.length > 0 && (
+    <div className="events-grid">
+        {filteredFeaturedEvents.map((event) => (
+            <EventCard
                 key={event.id}
                 {...event}
                 isRegistered={registeredEventIds.has(event.id)}
                 onRegister={handleRegister}
                 isFavourite={favouriteEventIds.has(event.id)}
                 onFavourite={handleFavourite}
-              />
-            ))}
-          </div>
-        )}
+            />
+        ))}
+    </div>
+)}
+
+{/* No Matching Events */}
+{!loading && !error && filteredFeaturedEvents.length === 0 && (
+    <p style={{ textAlign: 'center', padding: '20px' }}>
+        No matching events found.
+    </p>
+)}
       </section>
 
       {/* ==================================================

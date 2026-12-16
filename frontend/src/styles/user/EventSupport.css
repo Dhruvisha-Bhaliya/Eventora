@@ -415,3 +415,9 @@
     width: 100%;
   }
 }
+
+.support-error {
+  color: #dc2626;
+  margin-top: 12px;
+  font-size: 14px;
+}

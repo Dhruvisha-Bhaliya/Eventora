@@ -42,6 +42,7 @@ from app.routers.notifications import router as notifications_router
 from app.routers.announcements import router as announcements_router
 from app.routers.contact import router as contact_router
 from app.routers import feedback
+from app.routers import support
 from app.routers.admin.activity_logs import router as activity_logs_router
 
 app = FastAPI()
@@ -118,6 +119,7 @@ app.include_router(notifications_router)
 app.include_router(announcements_router)
 app.include_router(contact_router)
 app.include_router(feedback.router)
+app.include_router(support.router)
 app.include_router(activity_logs_router)
 
 @app.get("/")
