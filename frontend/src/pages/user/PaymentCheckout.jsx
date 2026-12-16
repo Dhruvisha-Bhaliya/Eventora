@@ -35,7 +35,7 @@ const PaymentCheckout = () => {
   const registrationId = searchParams.get("registration_id");
 
   const [step, setStep] = useState(1); // 1: Review, 2: Method, 3: Form, 5: Processing, 6: Success
-  const [paymentMethod, setPaymentMethod] = useState("UPI");
+  const [paymentMethod, setPaymentMethod] = useState("");
   const [paymentId, setPaymentId] = useState(null);
   const [paymentDetails, setPaymentDetails] = useState(null);
   const [ticketData, setTicketData] = useState(null);
@@ -136,61 +136,134 @@ const PaymentCheckout = () => {
           .toLowerCase()
           .replace(/\b\w/g, (c) => c.toUpperCase());
 
-  const handleInitiate = async () => {
+    const handleInitiate = () => {
+    console.log("Proceed to Payment clicked");
+
     setError("");
-    try {
-      setLoading(true);
-      const res = await initiatePayment(Number(registrationId), paymentMethod);
-      setPaymentId(res.payment_id);
-      setPaymentDetails(res);
-      setStep(2);
-    } catch (err) {
-      setError(err?.message || "Failed to initiate payment.");
-    } finally {
-      setLoading(false);
-    }
-  };
+    setPaymentMethod("");
+    setStep(2);
+    };
 
   const handleProcessPayment = async () => {
     setError("");
-    if (paymentMethod === "UPI" && !upiId.includes("@")) {
-      setError("Please enter a valid UPI ID (e.g., name@bank)");
-      return;
+
+    // Validate UPI
+    if (paymentMethod === "UPI" && !upiId.trim()) {
+        setError("Please enter your UPI ID.");
+        return;
     }
-    if (paymentMethod === "CARD" && (!cardDetails.number || !cardDetails.expiry || !cardDetails.cvv)) {
-      setError("Please fill in valid card details.");
-      return;
+
+    if (paymentMethod === "UPI" && !upiId.includes("@")) {
+        setError("Please enter a valid UPI ID (e.g. name@bank).");
+        return;
+    }
+
+    // Validate Card
+    if (paymentMethod === "CARD") {
+    // Card number validation
+    const cardNumber = cardDetails.number.replace(/\s/g, "");
+
+    if (!/^\d{16}$/.test(cardNumber)) {
+        setError("Please enter a valid 16-digit card number.");
+        return;
+    }
+
+    // Luhn algorithm validation
+    let sum = 0;
+    let doubleDigit = false;
+
+    for (let i = cardNumber.length - 1; i >= 0; i--) {
+        let digit = parseInt(cardNumber[i], 10);
+
+        if (doubleDigit) {
+        digit *= 2;
+
+        if (digit > 9) {
+            digit -= 9;
+        }
+        }
+
+        sum += digit;
+        doubleDigit = !doubleDigit;
+    }
+
+    if (sum % 10 !== 0) {
+        setError("Please enter a valid card number.");
+        return;
+    }
+
+    // Cardholder name validation
+    if (!cardDetails.name.trim()) {
+        setError("Please enter the cardholder name.");
+        return;
+    }
+
+    // Expiry validation
+    if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(cardDetails.expiry)) {
+        setError("Please enter expiry in MM/YY format.");
+        return;
+    }
+
+    const [month, year] = cardDetails.expiry.split("/");
+    const expiryMonth = Number(month);
+    const expiryYear = 2000 + Number(year);
+
+    const today = new Date();
+    const currentMonth = today.getMonth() + 1;
+    const currentYear = today.getFullYear();
+
+    if (
+        expiryYear < currentYear ||
+        (expiryYear === currentYear && expiryMonth < currentMonth)
+    ) {
+        setError("Your card has expired. Please use another card.");
+        return;
+    }
+
+    // CVV validation
+    if (!/^\d{3,4}$/.test(cardDetails.cvv)) {
+        setError("CVV must contain 3 or 4 digits.");
+        return;
+    }
     }
 
     try {
-      setLoading(true);
-      setStep(5); // Processing Screen
+        setLoading(true);
 
-      setTimeout(async () => {
-        try {
-          const paymentRes = await completeMockPayment(paymentId, "SUCCESS");
+        // Initiate payment AFTER entering payment details
+        const res = await initiatePayment(
+        Number(registrationId),
+        paymentMethod,
+        paymentMethod === "UPI" ? upiId.trim() : null
+        );
 
-          let tData = paymentRes?.ticket;
-          if (!tData) {
-            const ticketRes = await createTicket(Number(registrationId));
-            tData = ticketRes?.ticket || ticketRes;
-          }
+        setPaymentId(res.payment_id);
+        setPaymentDetails(res);
+        setStep(5);
 
-          setTicketData(tData);
-          setStep(6); // Success Screen
-        } catch (err) {
-          setError(err?.message || "Payment processing or ticket generation failed.");
-          setStep(3);
-        } finally {
-          setLoading(false);
+        // Complete mock payment
+        const paymentRes = await completeMockPayment(
+        res.payment_id,
+        "SUCCESS"
+        );
+
+        let tData = paymentRes?.ticket;
+
+        if (!tData) {
+        const ticketRes = await createTicket(Number(registrationId));
+        tData = ticketRes?.ticket || ticketRes;
         }
-      }, 2500);
+
+        setTicketData(tData);
+        setStep(6);
+
     } catch (err) {
-      setError(err?.message || "Payment execution failed.");
-      setStep(3);
-      setLoading(false);
+        setError(err?.message || "Payment failed. Please try again.");
+        setStep(3);
+    } finally {
+        setLoading(false);
     }
-  };
+    };
 
   const eventTitle =
     eventDetails?.event?.title ||
@@ -396,9 +469,26 @@ const PaymentCheckout = () => {
                         <strong>{formatMoney(totalAmount, currency)}</strong>
                     </div>
 
-                    <button className="ev-primary-btn" onClick={() => setStep(3)}>
+                        {error && (
+                        <p className="ev-error-msg">
+                            <AlertCircle size={14} /> {error}
+                        </p>
+                        )}
+                    <button
+                        className="ev-primary-btn"
+                        onClick={() => {
+                            if (!paymentMethod) {
+                            setError("Please select a payment method.");
+                            return;
+                            }
+
+                            setError("");
+                            setStep(3);
+                        }}
+                        disabled={!paymentMethod}
+                        >
                         Continue to Payment
-                    </button>
+                        </button>
                     </div>
                 )}
 
@@ -429,6 +519,21 @@ const PaymentCheckout = () => {
                         <>
                         <h2>Card Details</h2>
                         <p className="ev-subtitle">Enter your credit or debit card info.</p>
+
+                        <div className="ev-form-group">
+                            <label>Cardholder Name</label>
+                            <input
+                                type="text"
+                                placeholder="Enter cardholder name"
+                                value={cardDetails.name}
+                                onChange={(e) =>
+                                setCardDetails({
+                                    ...cardDetails,
+                                    name: e.target.value
+                                })
+                                }
+                            />
+                        </div>
 
                         <div className="ev-form-group">
                             <label>Card Number</label>

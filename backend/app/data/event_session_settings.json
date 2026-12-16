@@ -89,6 +89,98 @@
       "registration_open": true
     }
   },
+  "14": {
+    "9": {
+      "venue_name": "Main Convention Hall, SIECC",
+      "price": "0.00",
+      "is_optional": true,
+      "capacity": 10,
+      "registration_open": true
+    },
+    "10": {
+      "venue_name": "Pitch Stage - Hall A, SIECC",
+      "price": "0.00",
+      "is_optional": true,
+      "capacity": 10,
+      "registration_open": true
+    }
+  },
+  "15": {
+    "11": {
+      "venue_name": "Tapi Riverfront Walkway, Adajan",
+      "price": "0.00",
+      "is_optional": true,
+      "capacity": null,
+      "registration_open": true
+    },
+    "12": {
+      "venue_name": "Tapi Riverfront Green Area, Adajan",
+      "price": "0.00",
+      "is_optional": true,
+      "capacity": 80,
+      "registration_open": true
+    }
+  },
+  "17": {
+    "13": {
+      "venue_name": "Royal Celebration Hall, Vesu, Surat",
+      "price": "0.00",
+      "is_optional": false,
+      "capacity": 100,
+      "registration_open": true
+    },
+    "14": {
+      "venue_name": "Party Activity Area",
+      "price": "0.00",
+      "is_optional": false,
+      "capacity": 80,
+      "registration_open": true
+    },
+    "15": {
+      "venue_name": "Banquet Dining Area",
+      "price": "0.00",
+      "is_optional": false,
+      "capacity": 100,
+      "registration_open": true
+    },
+    "16": {
+      "venue_name": "Main Celebration Hall",
+      "price": "0.00",
+      "is_optional": false,
+      "capacity": 100,
+      "registration_open": true
+    },
+    "17": {
+      "venue_name": "Main Celebration Stage",
+      "price": "0.00",
+      "is_optional": false,
+      "capacity": 100,
+      "registration_open": true
+    },
+    "18": {
+      "venue_name": "Royal Celebration Hall, Vesu, Surat",
+      "price": "0.00",
+      "is_optional": false,
+      "capacity": 100,
+      "registration_open": true
+    }
+  },
+  "16": {
+    "19": {
+      "venue_name": "Dumas Road Leisure Plaza",
+      "price": "0.00",
+      "is_optional": false,
+      "capacity": null,
+      "registration_open": true
+    },
+    "20": {
+      "venue_name": "Dumas Road, Near VR Surat, Magdalla",
+      "price": "0.00",
+      "is_optional": false,
+      "capacity": null,
+      "registration_open": true
+    }
+  },
   "11": {
     "25": {
       "venue_name": null,

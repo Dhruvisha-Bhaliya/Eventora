@@ -1721,24 +1721,44 @@ export const updateMyProfile = async (profile) => {
 /* ================= PAYMENT APIs ================= */
 
 // Create a payment
-export const initiatePayment = async (registrationId, paymentMethod) => {
+
+export const initiatePayment = async (registrationId, paymentMethod, upiId = null) => {
   const token = getAuthToken();
 
-  const response = await axios.post(
-    `${API_BASE_URL}/api/payments/initiate`,
-    {
-      registration_id: registrationId,
-      payment_method: paymentMethod,
-    },
-    {
-      headers: token
-        ? { Authorization: `Bearer ${token}` }
-        : {},
-    }
-  );
+  try {
+    const response = await axios.post(
+      `${API_BASE_URL}/api/payments/initiate`,
+      {
+        registration_id: Number(registrationId),
+        payment_method: paymentMethod.toUpperCase(),
+        ...(paymentMethod.toUpperCase() === 'UPI'
+          ? { upi_id: upiId?.trim() }
+          : {}),
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      }
+    );
 
-  return response.data;
+    return response.data;
+  } catch (error) {
+    console.error('Payment initiation error:', error.response?.data);
+
+    const detail = error.response?.data?.detail;
+
+    if (Array.isArray(detail)) {
+      throw new Error(
+        detail.map((item) => `${item.loc.join(' → ')}: ${item.msg}`).join(', ')
+      );
+    }
+
+    throw new Error(detail || 'Failed to initiate payment.');
+  }
 };
+
 
 // Complete a MOCK payment for local testing only
 export const completeMockPayment = async (paymentId, outcome) => {
