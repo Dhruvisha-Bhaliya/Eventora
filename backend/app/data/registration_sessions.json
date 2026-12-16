@@ -135,5 +135,69 @@
     "base_event_amount": "499.00",
     "session_total": "0.00",
     "total_amount": "499.00"
+  },
+  "19": {
+    "event_id": 13,
+    "sessions": [
+      {
+        "session_id": 8,
+        "session_name": "Opening Ceremony",
+        "description": "Welcome all participants and guests to Rangotsav 2027. Introduce the event activities, speakers, and cultural performances.",
+        "start_datetime": "2027-03-14T10:00:00+05:30",
+        "end_datetime": "2027-03-14T10:30:00+05:30",
+        "venue_name": "Main Auditorium",
+        "price": "0.00",
+        "is_optional": false
+      }
+    ],
+    "base_event_amount": "499.00",
+    "session_total": "0.00",
+    "total_amount": "499.00"
+  },
+  "20": {
+    "event_id": 13,
+    "sessions": [
+      {
+        "session_id": 8,
+        "session_name": "Opening Ceremony",
+        "description": "Welcome all participants and guests to Rangotsav 2027. Introduce the event activities, speakers, and cultural performances.",
+        "start_datetime": "2027-03-14T10:00:00+05:30",
+        "end_datetime": "2027-03-14T10:30:00+05:30",
+        "venue_name": "Main Auditorium",
+        "price": "0.00",
+        "is_optional": false
+      }
+    ],
+    "base_event_amount": "499.00",
+    "session_total": "0.00",
+    "total_amount": "499.00"
+  },
+  "21": {
+    "event_id": 14,
+    "sessions": [
+      {
+        "session_id": 9,
+        "session_name": "Inaugural Keynote: Scaling Tech Startups from Gujarat",
+        "description": "Opening ceremony and keynote address exploring Gujarat\u2019s emerging startup ecosystem, government incubation grants, and strategies for scaling early-stage tech ventures from Tier-2 cities to global markets.",
+        "start_datetime": "2027-04-20T09:00:00+05:30",
+        "end_datetime": "2027-04-20T10:00:00+05:30",
+        "venue_name": "Main Convention Hall, SIECC",
+        "price": "0.00",
+        "is_optional": true
+      },
+      {
+        "session_id": 10,
+        "session_name": "Seed-to-Scale Live Startup Pitch Arena",
+        "description": "Selected early-stage startups present 7-minute live product pitches followed by Q&A and funding feedback from angel investors and venture capital panelists.",
+        "start_datetime": "2027-04-20T10:00:00+05:30",
+        "end_datetime": "2027-04-20T11:00:00+05:30",
+        "venue_name": "Pitch Stage - Hall A, SIECC",
+        "price": "0.00",
+        "is_optional": true
+      }
+    ],
+    "base_event_amount": "699.00",
+    "session_total": "0.00",
+    "total_amount": "699.00"
   }
 }
