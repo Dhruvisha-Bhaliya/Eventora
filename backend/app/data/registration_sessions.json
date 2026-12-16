@@ -99,5 +99,23 @@
     "base_event_amount": "100.00",
     "session_total": "0.00",
     "total_amount": "100.00"
+  },
+  "17": {
+    "event_id": 13,
+    "sessions": [
+      {
+        "session_id": 8,
+        "session_name": "Opening Ceremony",
+        "description": "Welcome all participants and guests to Rangotsav 2027. Introduce the event activities, speakers, and cultural performances.",
+        "start_datetime": "2027-03-14T10:00:00+05:30",
+        "end_datetime": "2027-03-14T10:30:00+05:30",
+        "venue_name": "Main Auditorium",
+        "price": "0.00",
+        "is_optional": false
+      }
+    ],
+    "base_event_amount": "499.00",
+    "session_total": "0.00",
+    "total_amount": "499.00"
   }
 }

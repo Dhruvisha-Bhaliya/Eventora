@@ -601,60 +601,7 @@ const ProfilePage = () => {
 
           </div>
 
-          {/* =========================================
-              REGISTRATIONS
-          ========================================== */}
-         {/* Registrations Section */}
-          <div className="registrations-section">
 
-            <div className="registrations-header">
-
-              <div className="registrations-title">
-
-                <div className="registrations-title-icon">
-                  <CalendarDays size={18} />
-                </div>
-
-                <div>
-                  <h3>
-                    My Registrations
-                  </h3>
-
-                  <p>
-                    Events you have registered for.
-                  </p>
-                </div>
-
-              </div>
-
-              <button
-                type="button"
-                className="view-all-btn"
-              >
-                View All
-                <ArrowRight size={15} />
-              </button>
-
-            </div>
-
-            <div className="registrations-empty">
-
-              <div className="registrations-empty-icon">
-                <CalendarDays size={25} />
-              </div>
-
-              <h4>
-                No registrations to display
-              </h4>
-
-              <p>
-                Your registered events will
-                appear here.
-              </p>
-
-            </div>
-
-          </div>
 
         </div>
 

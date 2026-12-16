@@ -90,7 +90,7 @@ const Footer = () => {
             <li>
               <button
                 type="button"
-                onClick={() => navigate('/contact')}
+                onClick={() => navigate('/about')}
               >
                 About Eventora
               </button>
