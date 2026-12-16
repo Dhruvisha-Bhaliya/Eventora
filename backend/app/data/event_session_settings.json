@@ -88,5 +88,42 @@
       "capacity": 60,
       "registration_open": true
     }
+  },
+  "11": {
+    "25": {
+      "venue_name": null,
+      "price": "0.00",
+      "is_optional": false,
+      "capacity": 5,
+      "registration_open": true
+    },
+    "26": {
+      "venue_name": null,
+      "price": "0.00",
+      "is_optional": false,
+      "capacity": 5,
+      "registration_open": true
+    },
+    "27": {
+      "venue_name": null,
+      "price": "0.00",
+      "is_optional": true,
+      "capacity": 5,
+      "registration_open": true
+    },
+    "28": {
+      "venue_name": null,
+      "price": "0.00",
+      "is_optional": false,
+      "capacity": null,
+      "registration_open": true
+    },
+    "29": {
+      "venue_name": null,
+      "price": "0.00",
+      "is_optional": false,
+      "capacity": null,
+      "registration_open": true
+    }
   }
 }
