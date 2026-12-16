@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import '../../styles/user/EventSupport.css';
 import SupportHeader from '../../components/user/SupportHeader';
+import { createSupportRequest, getSupportEvents } from '../../services/api';
 
 const EventSupport = () => {
   const navigate = useNavigate();
@@ -10,6 +11,22 @@ const EventSupport = () => {
   const [eventId, setEventId] = useState('');
   const [message, setMessage] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [events, setEvents] = useState([]);
+
+  useEffect(() => {
+  const loadEvents = async () => {
+    try {
+      const data = await getSupportEvents();
+      setEvents(data);
+    } catch (error) {
+      setError(error.message);
+    }
+  };
+
+  loadEvents();
+}, []);
 
   const supportOptions = [
     {
@@ -50,15 +67,32 @@ const EventSupport = () => {
     },
   ];
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!issueType || !message.trim()) {
-      return;
+        setError('Please select an issue and describe your problem.');
+        return;
     }
 
-    setSubmitted(true);
-  };
+    try {
+        setLoading(true);
+        setError('');
+
+        await createSupportRequest({
+        issue_type: issueType,
+        event_id: eventId ? Number(eventId) : null,
+        message: message.trim(),
+        });
+
+        setSubmitted(true);
+
+    } catch (error) {
+        setError(error.message);
+    } finally {
+        setLoading(false);
+    }
+    };
 
   return (
     <div className="event-support-page">
@@ -200,18 +234,20 @@ const EventSupport = () => {
 
 
                 <div className="support-form-group">
+                    <label>Event Name</label>
 
-                  <label>
-                    Event ID
-                  </label>
+                    <select
+                        value={eventId}
+                        onChange={(e) => setEventId(e.target.value)}
+                    >
+                        <option value="">Select Event (Optional)</option>
 
-                  <input
-                    type="text"
-                    placeholder="Enter event ID if available"
-                    value={eventId}
-                    onChange={(e) => setEventId(e.target.value)}
-                  />
-
+                        {events.map((event) => (
+                        <option key={event.event_id} value={event.event_id}>
+                            {event.title}
+                        </option>
+                        ))}
+                    </select>
                 </div>
 
               </div>
@@ -233,7 +269,11 @@ const EventSupport = () => {
 
               </div>
 
-
+                    {error && (
+                    <p className="support-error">
+                        {error}
+                    </p>
+                    )}
               <div className="support-form-actions">
 
                 <button
@@ -245,11 +285,12 @@ const EventSupport = () => {
                 </button>
 
                 <button
-                  type="submit"
-                  className="support-submit-btn"
-                >
-                  Submit Support Request
-                  <span>→</span>
+                    type="submit"
+                    className="support-submit-btn"
+                    disabled={loading}
+                    >
+                    {loading ? 'Submitting...' : 'Submit Support Request'}
+                    {!loading && <span>→</span>}
                 </button>
 
               </div>

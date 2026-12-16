@@ -141,10 +141,26 @@ def get_admin_feedback(
             detail="Only organizers can view event feedback."
         )
 
-    return (
-        db.query(Feedback)
+    feedback_list = (
+        db.query(Feedback, Event, User)
         .join(Event, Feedback.event_id == Event.event_id)
+        .join(User, Feedback.participant_id == User.user_id)
         .filter(Event.organizer_id == current_user.user_id)
         .order_by(Feedback.created_at.desc())
         .all()
     )
+
+    return [
+        {
+            "feedback_id": feedback.feedback_id,
+            "event_id": feedback.event_id,
+            "event_title": event.title,
+            "participant_id": feedback.participant_id,
+            "participant_name": user.full_name,
+            "participant_email": user.email,
+            "rating": feedback.rating,
+            "review": feedback.review,
+            "created_at": feedback.created_at,
+        }
+        for feedback, event, user in feedback_list
+    ]

@@ -2047,3 +2047,96 @@ export const lookupContactStatus = async (contactMessageId, email) => {
 
   return data;
 };
+
+// Get events for support dropdown
+export const getSupportEvents = async () => {
+  const token = getAuthToken();
+
+  const response = await fetch(`${API_BASE_URL}/api/support/events`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to load events.');
+  }
+
+  return data;
+};
+
+
+// Submit support request
+export const createSupportRequest = async (supportData) => {
+  const token = getAuthToken();
+
+  const response = await fetch(`${API_BASE_URL}/api/support/requests`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(supportData),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to submit support request.');
+  }
+
+  return data;
+};
+
+// Get organizer support requests
+export const getOrganizerSupportRequests = async () => {
+  const token = getAuthToken();
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/support/admin/requests`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to load support requests.');
+  }
+
+  return data;
+};
+
+
+// Send organizer reply
+export const replyToSupportRequest = async (supportId, reply, status) => {
+  const token = getAuthToken();
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/support/admin/requests/${supportId}/reply`,
+    {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        admin_reply: reply,
+        status: status,
+      }),
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.detail || 'Failed to send reply.');
+  }
+
+  return data;
+};
