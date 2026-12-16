@@ -1,0 +1,19 @@
+.eventora-alert-confirm,
+.eventora-alert-cancel {
+  border: 0;
+  border-radius: 8px;
+  padding: 0.65rem 1.1rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.eventora-alert-confirm {
+  background: #f97316;
+  color: #fff;
+}
+
+.eventora-alert-cancel {
+  background: #e5e7eb;
+  color: #374151;
+}

@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ClipboardCheck,
   Clock,
+  History,
   Layers,
   LayoutDashboard,
   ListOrdered,
@@ -41,6 +42,10 @@ const attendeeItems = [
     path: '/admin/contact-messages',
     icon: MessageSquareText,
   },
+];
+
+const systemItems = [
+  { name: 'Activity Logs', path: '/admin/activity-logs', icon: History },
 ];
 
 const isPathInGroup = (pathname, items) =>
@@ -102,6 +107,8 @@ const Sidebar = ({ isOpen = false, onClose = () => {} }) => {
       groupOverrides.setup ?? isPathInGroup(pathname, eventSetupItems),
     attendees:
       groupOverrides.attendees ?? isPathInGroup(pathname, attendeeItems),
+    system:
+      groupOverrides.system ?? isPathInGroup(pathname, systemItems),
   };
 
   const toggleGroup = (group) => {
@@ -191,6 +198,14 @@ const Sidebar = ({ isOpen = false, onClose = () => {} }) => {
             items={attendeeItems}
             isOpen={openGroups.attendees}
             onToggle={() => toggleGroup('attendees')}
+            onNavigate={onClose}
+            pathname={pathname}
+          />
+          <SidebarGroup
+            label="System"
+            items={systemItems}
+            isOpen={openGroups.system}
+            onToggle={() => toggleGroup('system')}
             onNavigate={onClose}
             pathname={pathname}
           />

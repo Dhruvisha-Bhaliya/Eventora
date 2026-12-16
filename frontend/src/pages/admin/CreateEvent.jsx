@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { getCategories, getSpeakers, createEvent } from '../../services/api';
+import { showSuccessToast } from '../../utils/alerts';
 import '../../styles/admin/CreateEvent.css';
 
 const CreateEvent = ({ onEventCreated }) => {
@@ -215,7 +216,7 @@ const CreateEvent = ({ onEventCreated }) => {
 
     try {
       const result = await createEvent(payload, bannerFile);
-      alert('Event created successfully!');
+      await showSuccessToast('Event created successfully!');
 
       if (onEventCreated) {
         onEventCreated(result);

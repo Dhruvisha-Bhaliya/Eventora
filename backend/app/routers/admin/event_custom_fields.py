@@ -1,6 +1,6 @@
 import json
 
-from fastapi import APIRouter, Depends, Form, HTTPException, status
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -8,6 +8,7 @@ from app.models.event_custom_fields import EventCustomField
 from app.models.events import Event
 from app.models.users import User
 from app.routers.auth import get_current_user
+from app.services.activity_log_service import get_request_ip, log_activity
 
 
 router = APIRouter(
@@ -318,6 +319,7 @@ def create_event_custom_field(
     is_required: bool = Form(False),
     display_order: int = Form(1),
     options: str | None = Form(None),
+    request: Request = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -433,6 +435,17 @@ def create_event_custom_field(
     )
 
     db.add(new_field)
+    db.flush()
+    log_activity(
+        db,
+        user_id=current_user.user_id,
+        event_id=event_id,
+        action="CREATE",
+        entity_type="CUSTOM_FIELD",
+        entity_id=new_field.field_id,
+        description=f"Created custom field '{new_field.field_name}'.",
+        request=request,
+    )
     db.commit()
     db.refresh(new_field)
 
@@ -499,6 +512,7 @@ def update_event_custom_field(
     is_required: bool = Form(False),
     display_order: int = Form(1),
     options: str | None = Form(None),
+    request: Request = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -608,6 +622,16 @@ def update_event_custom_field(
     field.is_required = is_required
     field.display_order = display_order
     field.options = parsed_options
+    log_activity(
+        db,
+        user_id=current_user.user_id,
+        event_id=field.event_id,
+        action="UPDATE",
+        entity_type="CUSTOM_FIELD",
+        entity_id=field.field_id,
+        description=f"Updated custom field '{field.field_name}'.",
+        request=request,
+    )
 
     db.commit()
     db.refresh(field)
@@ -629,6 +653,7 @@ def update_event_custom_field(
 @router.delete("/{field_id}")
 def delete_event_custom_field(
     field_id: int,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -671,6 +696,16 @@ def delete_event_custom_field(
     # Delete
     # --------------------------------------------------------
 
+    log_activity(
+        db,
+        user_id=current_user.user_id,
+        event_id=field.event_id,
+        action="DELETE",
+        entity_type="CUSTOM_FIELD",
+        entity_id=field.field_id,
+        description=f"Deleted custom field '{field.field_name}'.",
+        request=request,
+    )
     db.delete(field)
     db.commit()
 

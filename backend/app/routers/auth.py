@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status,  UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Request, status, UploadFile, File
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from jose import JWTError, jwt
@@ -18,6 +18,7 @@ from app.services.auth_service import (
     login_user,
     register_user
 )
+from app.services.activity_log_service import get_request_ip, log_activity
 
 
 from app.models.users import User
@@ -41,6 +42,7 @@ security = HTTPBearer()
 )
 def register(
     user_data: UserCreate,
+    request: Request,
     db: Session = Depends(get_db)
 ):
     """
@@ -49,7 +51,8 @@ def register(
 
     user, error = register_user(
         db,
-        user_data
+        user_data,
+        request=request,
     )
 
     if error:
@@ -67,6 +70,7 @@ def register(
 )
 def login(
     user_data: UserLogin,
+    request: Request,
     db: Session = Depends(get_db)
 ):
     """
@@ -87,7 +91,7 @@ def login(
     # Get user from database
     user = (
         db.query(User)
-        .filter(User.email == user_data.email)
+        .filter(User.email == str(user_data.email).lower())
         .first()
     )
 
@@ -96,6 +100,17 @@ def login(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found"
         )
+
+    log_activity(
+        db,
+        user_id=user.user_id,
+        action="LOGIN",
+        entity_type="AUTH",
+        entity_id=user.user_id,
+        description=f"Logged in as '{user.email}'.",
+        request=request,
+    )
+    db.commit()
 
     return {
         "access_token": token["access_token"],
@@ -164,6 +179,7 @@ def get_current_user(
 )
 async def upload_profile_image(
     file: UploadFile = File(...),
+    request: Request = None,
     credentials: HTTPAuthorizationCredentials = Depends(security),
     db: Session = Depends(get_db)
 ):
@@ -260,6 +276,15 @@ async def upload_profile_image(
     )
 
     user.profile_image_url = image_url
+    log_activity(
+        db,
+        user_id=user.user_id,
+        action="UPDATE",
+        entity_type="PROFILE",
+        entity_id=user.user_id,
+        description="Updated profile image.",
+        request=request,
+    )
 
     db.commit()
 

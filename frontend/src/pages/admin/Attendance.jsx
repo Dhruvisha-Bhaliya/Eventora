@@ -51,6 +51,7 @@ const Attendance = () => {
   const [attendance, setAttendance] = useState(null);
   const [checkInCode, setCheckInCode] = useState(null);
   const [codeRemaining, setCodeRemaining] = useState(0);
+  const [opensInput, setOpensInput] = useState("");
   const [cutoffInput, setCutoffInput] = useState("");
   const [search, setSearch] = useState("");
   const [loadingEvents, setLoadingEvents] = useState(true);
@@ -60,6 +61,7 @@ const Attendance = () => {
   const [checkingInId, setCheckingInId] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [now, setNow] = useState(() => Date.now());
 
   const selectedEvent = events.find(
     (event) => String(event.event_id) === eventId
@@ -82,6 +84,11 @@ const Attendance = () => {
           eventList[0];
         if (defaultEvent) {
           setEventId(String(defaultEvent.event_id));
+          setOpensInput(
+            toDateTimeInput(
+              defaultEvent.attendance_opens_at || defaultEvent.start_datetime
+            )
+          );
           setCutoffInput(
             toDateTimeInput(
               defaultEvent.attendance_closes_at || defaultEvent.end_datetime
@@ -100,6 +107,11 @@ const Attendance = () => {
       active = false;
     };
   }, [requestedEventId]);
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(intervalId);
+  }, []);
 
   const refreshAttendance = useCallback(async (showLoading = false) => {
     if (!eventId) return;
@@ -130,6 +142,7 @@ const Attendance = () => {
               event.event_id === result.event.event_id
                 ? {
                     ...event,
+                    attendance_opens_at: result.event.attendance_opens_at,
                     attendance_closes_at: result.event.attendance_closes_at,
                     check_in_open: result.event.check_in_open,
                   }
@@ -230,6 +243,7 @@ const Attendance = () => {
             ? {
                 ...event,
                 attendance_enabled: result.attendance_enabled,
+                attendance_opens_at: result.attendance_opens_at,
                 attendance_closes_at: result.attendance_closes_at,
                 check_in_open: result.check_in_open,
               }
@@ -261,19 +275,26 @@ const Attendance = () => {
     }
   };
 
-  const handleSaveCutoff = async (closesAt = cutoffInput) => {
-    if (!selectedEvent || !closesAt) {
-      setError("Choose when check-in should close.");
+  const handleSaveCutoff = async (
+    opensAt = opensInput,
+    closesAt = cutoffInput
+  ) => {
+    if (!selectedEvent || !opensAt || !closesAt) {
+      setError("Choose when check-in should open and close.");
       return;
     }
 
+    const opensAtDate = new Date(opensAt);
     const closesAtDate = new Date(closesAt);
-    if (Number.isNaN(closesAtDate.getTime())) {
-      setError("Enter a valid check-in closing time.");
+    if (
+      Number.isNaN(opensAtDate.getTime()) ||
+      Number.isNaN(closesAtDate.getTime())
+    ) {
+      setError("Enter valid check-in opening and closing times.");
       return;
     }
-    if (closesAtDate <= new Date(selectedEvent.start_datetime)) {
-      setError("Check-in closing time must be after the event starts.");
+    if (closesAtDate <= opensAtDate) {
+      setError("Check-in closing time must be after the opening time.");
       return;
     }
 
@@ -283,6 +304,7 @@ const Attendance = () => {
     try {
       const result = await updateAttendanceCutoff(
         selectedEvent.event_id,
+        opensAtDate.toISOString(),
         closesAtDate.toISOString()
       );
       setEvents((currentEvents) =>
@@ -290,6 +312,7 @@ const Attendance = () => {
           event.event_id === selectedEvent.event_id
             ? {
                 ...event,
+                attendance_opens_at: result.check_in_opens_at,
                 attendance_closes_at: result.check_in_closes_at,
                 check_in_open: result.check_in_open,
               }
@@ -302,16 +325,18 @@ const Attendance = () => {
               ...current,
               event: {
                 ...current.event,
+                attendance_opens_at: result.check_in_opens_at,
                 attendance_closes_at: result.check_in_closes_at,
                 check_in_open: result.check_in_open,
               },
             }
           : current
       );
+      setOpensInput(toDateTimeInput(result.check_in_opens_at));
       setCutoffInput(toDateTimeInput(result.check_in_closes_at));
       setNotice(
         result.check_in_open
-          ? `Check-in will close at ${formatDate(result.check_in_closes_at)}.`
+          ? `Check-in will be open from ${formatDate(result.check_in_opens_at)} to ${formatDate(result.check_in_closes_at)}.`
           : "This event's check-in time has passed; check-in is closed."
       );
     } catch (saveError) {
@@ -328,12 +353,17 @@ const Attendance = () => {
     setError("");
     setNotice("");
     try {
-      const result = await updateAttendanceCutoff(selectedEvent.event_id, null);
+      const result = await updateAttendanceCutoff(
+        selectedEvent.event_id,
+        selectedEvent.start_datetime,
+        selectedEvent.end_datetime
+      );
       setEvents((currentEvents) =>
         currentEvents.map((event) =>
           event.event_id === selectedEvent.event_id
             ? {
                 ...event,
+                attendance_opens_at: result.check_in_opens_at,
                 attendance_closes_at: result.check_in_closes_at,
                 check_in_open: result.check_in_open,
               }
@@ -346,14 +376,16 @@ const Attendance = () => {
               ...current,
               event: {
                 ...current.event,
+                attendance_opens_at: result.check_in_opens_at,
                 attendance_closes_at: result.check_in_closes_at,
                 check_in_open: result.check_in_open,
               },
             }
           : current
       );
+      setOpensInput(toDateTimeInput(result.check_in_opens_at));
       setCutoffInput(toDateTimeInput(result.check_in_closes_at));
-      setNotice("Check-in will close at the scheduled event end time.");
+      setNotice("Check-in will use the scheduled event start and end times.");
     } catch (saveError) {
       setError(saveError.message);
     } finally {
@@ -431,6 +463,12 @@ const Attendance = () => {
                   const nextEvent = events.find(
                     (item) => String(item.event_id) === event.target.value
                   );
+                  setOpensInput(
+                    toDateTimeInput(
+                      nextEvent?.attendance_opens_at ||
+                        nextEvent?.start_datetime
+                    )
+                  );
                   setCutoffInput(
                     toDateTimeInput(
                       nextEvent?.attendance_closes_at ||
@@ -445,7 +483,9 @@ const Attendance = () => {
                     {event.attendance_enabled
                       ? event.check_in_open
                         ? " · Check-in open"
-                        : " · Check-in closed"
+                          : new Date(event.attendance_opens_at || event.start_datetime).getTime() > now
+                            ? " · Check-in not started"
+                            : " · Check-in closed"
                       : " · Attendance off"}
                   </option>
                 ))}
@@ -472,7 +512,12 @@ const Attendance = () => {
                     ? "Attendance off"
                     : selectedEvent.check_in_open
                       ? "Check-in open"
-                      : "Check-in closed"}
+                      : new Date(
+                          selectedEvent.attendance_opens_at ||
+                            selectedEvent.start_datetime
+                      ).getTime() > now
+                        ? "Check-in not started"
+                        : "Check-in closed"}
                 </div>
                 <button
                   type="button"
@@ -505,28 +550,39 @@ const Attendance = () => {
             <section className="attendance-event-qr-card">
               <div className="attendance-event-qr-copy">
                 <span className="attendance-qr-eyebrow">EVENT CHECK-IN WINDOW</span>
-                <h2>Choose when this event stops accepting attendance</h2>
+                <h2>Choose when attendance check-in starts and ends</h2>
                 <p>
-                  Check-in defaults to the scheduled event end. Set a later time to allow late arrivals.
-                  The server blocks QR and roster check-ins after this time.
+                  Check-in opens at the event start and closes at the event end by default.
+                  The server blocks QR and roster check-ins outside this window.
                 </p>
                 <div className="attendance-cutoff-control">
+                  <label htmlFor="attendance-opens">Check-in opens at</label>
+                  <div className="attendance-cutoff-input-row">
+                    <input
+                      id="attendance-opens"
+                      type="datetime-local"
+                      value={opensInput}
+                      max={cutoffInput || undefined}
+                      onChange={(event) => setOpensInput(event.target.value)}
+                      disabled={savingCutoff}
+                    />
+                  </div>
                   <label htmlFor="attendance-cutoff">Check-in closes at</label>
                   <div className="attendance-cutoff-input-row">
                     <input
                       id="attendance-cutoff"
                       type="datetime-local"
                       value={cutoffInput}
-                      min={toDateTimeInput(selectedEvent.start_datetime)}
+                      min={opensInput || toDateTimeInput(selectedEvent.start_datetime)}
                       onChange={(event) => setCutoffInput(event.target.value)}
                       disabled={savingCutoff}
                     />
                     <button
                       type="button"
                       onClick={() => handleSaveCutoff()}
-                      disabled={savingCutoff || !cutoffInput}
+                      disabled={savingCutoff || !opensInput || !cutoffInput}
                     >
-                      {savingCutoff ? "Saving..." : "Save closing time"}
+                      {savingCutoff ? "Saving..." : "Save check-in window"}
                     </button>
                   </div>
                   <button
@@ -535,7 +591,7 @@ const Attendance = () => {
                     onClick={handleResetCutoff}
                     disabled={savingCutoff}
                   >
-                    Use scheduled event end ({formatDate(selectedEvent.end_datetime)})
+                    Use event schedule ({formatDate(selectedEvent.start_datetime)} – {formatDate(selectedEvent.end_datetime)})
                   </button>
                 </div>
                 <div className="attendance-qr-expiry">
@@ -546,9 +602,28 @@ const Attendance = () => {
                   {!selectedEvent.attendance_enabled ? (
                     <>Save the cutoff now; enable attendance when you are ready to accept check-ins.</>
                   ) : selectedEvent.check_in_open ? (
-                    <>QR refreshes in <strong>{codeRemaining}s</strong>; check-in closes {formatDate(selectedEvent.attendance_closes_at || selectedEvent.end_datetime)}.</>
+                    <>QR refreshes in <strong>{codeRemaining}s</strong>; check-in is open until {formatDate(selectedEvent.attendance_closes_at || selectedEvent.end_datetime)}.</>
                   ) : (
-                    <>Check-in closed at {formatDate(selectedEvent.attendance_closes_at || selectedEvent.end_datetime)}.</>
+                    <>
+                      {new Date(
+                        selectedEvent.attendance_opens_at ||
+                          selectedEvent.start_datetime
+                      ).getTime() > now ? (
+                        <>
+                          Check-in starts {formatDate(
+                            selectedEvent.attendance_opens_at ||
+                              selectedEvent.start_datetime
+                          )}.
+                        </>
+                      ) : (
+                        <>
+                          Check-in closed at {formatDate(
+                            selectedEvent.attendance_closes_at ||
+                              selectedEvent.end_datetime
+                          )}.
+                        </>
+                      )}
+                    </>
                   )}
                 </div>
               </div>

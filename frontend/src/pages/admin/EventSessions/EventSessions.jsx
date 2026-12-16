@@ -22,6 +22,7 @@ import {
   getSessionSpeakers,
   saveSessionSpeakers,
 } from '../../../services/api';
+import { showConfirmDialog, showErrorAlert, showSuccessToast } from '../../../utils/alerts';
 import '../../../styles/admin/EventSessions.css';
 
 const EMPTY_FORM = {
@@ -331,11 +332,17 @@ export default function EventSessions() {
     const overlap = others.find((item) =>
       (toMs(item.start_datetime) ?? 0) < end.getTime()
       && (toMs(item.end_datetime) ?? 0) > start.getTime());
-    if (overlap && !window.confirm(
-      `This session overlaps with "${overlap.session_name}" (${formatRange(
-        overlap.start_datetime, overlap.end_datetime,
-      )}). Save it anyway?`,
-    )) return;
+    if (overlap) {
+      const confirmed = await showConfirmDialog({
+        title: 'Session overlap',
+        text: `This session overlaps with "${overlap.session_name}" (${formatRange(
+          overlap.start_datetime,
+          overlap.end_datetime,
+        )}). Save it anyway?`,
+        confirmButtonText: 'Save anyway',
+      });
+      if (!confirmed) return;
+    }
 
     try {
       setSaving(true);
@@ -377,11 +384,15 @@ export default function EventSessions() {
       setMessage(editingSessionId
         ? 'Session and speaker assignments updated successfully.'
         : 'Session and speaker assignments created successfully.');
+      await showSuccessToast(editingSessionId
+        ? 'Session updated successfully!'
+        : 'Session created successfully!');
       setEditingSessionId(null);
       setSessionSpeakers([]);
       await loadSessions(selectedEventId, true);
     } catch (err) {
       setError(err.message || 'Failed to save session and speaker assignments.');
+      await showErrorAlert('Session save failed', err.message || 'Failed to save session and speaker assignments.');
     } finally {
       setSaving(false);
     }
@@ -428,12 +439,18 @@ export default function EventSessions() {
   };
 
   const handleDelete = async (sessionId) => {
-    if (!window.confirm('Are you sure you want to delete this session?')) return;
+    const confirmed = await showConfirmDialog({
+      title: 'Delete session?',
+      text: 'This event session will be permanently deleted.',
+      confirmButtonText: 'Delete',
+    });
+    if (!confirmed) return;
     try {
       setError('');
       setMessage('');
       await deleteEventSession(sessionId);
       setMessage('Event session deleted successfully.');
+      await showSuccessToast('Event session deleted successfully!');
       if (Number(editingSessionId) === Number(sessionId)) {
         setEditingSessionId(null);
         setSessionSpeakers([]);
@@ -441,6 +458,7 @@ export default function EventSessions() {
       await loadSessions(selectedEventId, true);
     } catch (err) {
       setError(err.message || 'Failed to delete event session.');
+      await showErrorAlert('Delete failed', err.message || 'Failed to delete event session.');
     }
   };
 

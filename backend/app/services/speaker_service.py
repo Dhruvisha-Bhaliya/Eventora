@@ -12,13 +12,16 @@ from app.schemas.admin.admin_speakerSchema import (
 def create_speaker(
     db: Session,
     speaker_data: SpeakerCreate,
+    commit: bool = True,
 ) -> Speaker:
     try:
         speaker = Speaker(
             **speaker_data.model_dump(mode="json")
         )
         db.add(speaker)
-        db.commit()
+        db.flush()
+        if commit:
+            db.commit()
         db.refresh(speaker)
         return speaker
     except Exception:

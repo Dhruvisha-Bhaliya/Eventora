@@ -87,10 +87,17 @@
     "total_amount": "0.00"
   },
   "16": {
-  "event_id": 12,
-  "sessions": [],
-  "base_event_amount": "600000.00",
-  "session_total": "0.00",
-  "total_amount": "600000.00"
+    "event_id": 12,
+    "sessions": [],
+    "base_event_amount": "600000.00",
+    "session_total": "0.00",
+    "total_amount": "600000.00"
+  },
+  "11": {
+    "event_id": 11,
+    "sessions": [],
+    "base_event_amount": "100.00",
+    "session_total": "0.00",
+    "total_amount": "100.00"
   }
 }

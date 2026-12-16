@@ -70,6 +70,7 @@ const EventsPage = ({ onNavigate }) => {
             price: event.is_paid
               ? `${event.currency || 'INR'} ${event.price}`
               : 'Free',
+            endDate: event.end_datetime,
             description: event.description,
           };
         });

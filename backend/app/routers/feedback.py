@@ -1,5 +1,5 @@
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
@@ -10,6 +10,7 @@ from app.models.events import Event
 from app.models.registrations import Registration
 from app.models.users import User
 from app.routers.auth import get_current_user
+from app.services.activity_log_service import get_request_ip, log_activity
 
 router = APIRouter(
     prefix="/feedback",
@@ -27,6 +28,7 @@ class FeedbackCreate(BaseModel):
 @router.post("/", status_code=status.HTTP_201_CREATED)
 def create_feedback(
     feedback_data: FeedbackCreate,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -84,6 +86,7 @@ def create_feedback(
         )
 
         db.add(new_feedback)
+        db.flush()
 
         # Notify event organizer
         if event.organizer_id:
@@ -102,6 +105,16 @@ def create_feedback(
 
             db.add(notification)
 
+        log_activity(
+            db,
+            user_id=user_id,
+            event_id=event.event_id,
+            action="CREATE",
+            entity_type="FEEDBACK",
+            entity_id=new_feedback.feedback_id,
+            description=f"Submitted feedback for '{event.title}'.",
+            request=request,
+        )
         db.commit()
         db.refresh(new_feedback)
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { getCategories, getSpeakers, getEventById, updateEvent } from '../../services/api';
+import { showSuccessToast } from '../../utils/alerts';
 import '../../styles/admin/CreateEvent.css';
 
 const EditEvent = ({ eventId, onEventUpdated }) => {
@@ -275,7 +276,7 @@ const EditEvent = ({ eventId, onEventUpdated }) => {
 
     try {
       const result = await updateEvent(eventId, payload, bannerFile);
-      alert('Event updated successfully!');
+      await showSuccessToast('Event updated successfully!');
 
       if (onEventUpdated) {
         onEventUpdated(result);

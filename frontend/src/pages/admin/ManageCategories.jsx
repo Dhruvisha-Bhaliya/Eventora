@@ -8,6 +8,7 @@ import {
     deleteAdminCategory,
 } from '../../services/api';
 import CategoryModal from '../../components/admin/CategoryModal';
+import { showConfirmDialog, showErrorAlert, showSuccessToast } from '../../utils/alerts';
 import '../../styles/admin/ManageEvents.css';
 import '../../styles/admin/ManageCategories.css';
 
@@ -69,6 +70,7 @@ const ManageCategories = () => {
         }
         closeModal();
         fetchCategories();
+        await showSuccessToast(categoryId ? 'Category updated successfully!' : 'Category created successfully!');
     };
 
     const handleToggle = async (categoryId) => {
@@ -78,20 +80,26 @@ const ManageCategories = () => {
                 prev.map((c) => (c.category_id === categoryId ? updated : c))
             );
         } catch (err) {
-            alert(err.message || 'Failed to change status.');
+            await showErrorAlert('Status update failed', err.message || 'Failed to change status.');
         }
     };
 
     const handleDelete = async (category) => {
-        if (!window.confirm(`Delete category "${category.name}"?`)) return;
+        const confirmed = await showConfirmDialog({
+            title: 'Delete category?',
+            text: `Delete "${category.name}"? This action cannot be undone.`,
+            confirmButtonText: 'Delete',
+        });
+        if (!confirmed) return;
 
         try {
             await deleteAdminCategory(category.category_id);
             setCategories((prev) =>
                 prev.filter((c) => c.category_id !== category.category_id)
             );
+            await showSuccessToast('Category deleted successfully!');
         } catch (err) {
-            alert(err.message || 'Failed to delete category.');
+            await showErrorAlert('Delete failed', err.message || 'Failed to delete category.');
         }
     };
 
